@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nvfeed"
+version = "0.1.0"
+description = "Self-hosted software release monitor providing Atom feeds, JSON APIs, Shields.io badges, and Apprise notifications powered by nvchecker"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "aiosqlite",
+    "pydantic>=2.0",
+    "nvchecker[pypi]",
+    "apprise",
+    "jinja2",
+    "tomli-w",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "httpx",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "httpx",
+]
+
+[project.scripts]
+nvfeed = "nvfeed.main:cli"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nvfeed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

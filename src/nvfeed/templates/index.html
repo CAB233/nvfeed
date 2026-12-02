@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ site_title }}</title>
+  <link rel="alternate" type="application/atom+xml" title="{{ site_title }} - All Releases" href="/feeds/all.xml" />
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-alt: #f0f3f7;
+      --border: #d8dee4;
+      --text: #1f2328;
+      --text-muted: #59636e;
+      --accent: #0969da;
+      --accent-soft: #ddf4ff;
+      --ok-bg: #dafbe1;
+      --ok-text: #116329;
+      --stale-bg: #fff8c5;
+      --stale-text: #7d4e00;
+      --error-bg: #ffebe9;
+      --error-text: #a40e26;
+      --pending-bg: #eaeef2;
+      --pending-text: #57606a;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(31, 35, 40, 0.06);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #161b22;
+        --surface-alt: #1f2630;
+        --border: #30363d;
+        --text: #e6edf3;
+        --text-muted: #8b949e;
+        --accent: #58a6ff;
+        --accent-soft: rgba(56, 139, 253, 0.16);
+        --ok-bg: rgba(46, 160, 67, 0.2);
+        --ok-text: #56d364;
+        --stale-bg: rgba(187, 128, 9, 0.22);
+        --stale-text: #e3b341;
+        --error-bg: rgba(248, 81, 73, 0.2);
+        --error-text: #ff7b72;
+        --pending-bg: rgba(110, 118, 129, 0.22);
+        --pending-text: #9ea7b3;
+        --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .readonly-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+    }
+
+    .quick-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.85rem;
+      font-weight: 500;
+      box-shadow: var(--shadow);
+    }
+
+    .chip-link:hover {
+      border-color: var(--accent);
+      text-decoration: none;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .stat-value {
+      margin-top: 6px;
+      font-size: 1.6rem;
+      font-weight: 700;
+    }
+
+    .stat-value.small-ts {
+      font-size: 1rem;
+      font-weight: 600;
+      padding-top: 6px;
+      word-break: break-word;
+    }
+
+    .stat-sub {
+      margin-top: 4px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+
+    .toolbar input[type="search"],
+    .toolbar select {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    .toolbar input[type="search"] {
+      flex: 1 1 240px;
+      min-width: 180px;
+    }
+
+    .toolbar select {
+      min-width: 140px;
+    }
+
+    .count-note {
+      margin-left: auto;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .sub-builder {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--accent-soft);
+      font-size: 0.86rem;
+    }
+
+    .sub-builder.active {
+      display: flex;
+    }
+
+    .sub-builder code {
+      background: var(--surface);
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      max-width: 420px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    th {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      background: var(--surface);
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: var(--surface-alt); }
+
+    .pkg-name { font-weight: 600; display: block; }
+    .pkg-id {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .version-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .cat-pill, .tag-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    .tag-pill {
+      color: var(--text-muted);
+      font-size: 0.72rem;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      text-transform: lowercase;
+    }
+
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge-stale { background: var(--stale-bg); color: var(--stale-text); }
+    .badge-error { background: var(--error-bg); color: var(--error-text); }
+    .badge-pending { background: var(--pending-bg); color: var(--pending-text); }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 4px 9px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn.copied {
+      border-color: var(--ok-text);
+      color: var(--ok-text);
+      background: var(--ok-bg);
+    }
+
+    .section-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .timeline {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .timeline-item {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px 16px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .timeline-item:last-child { border-bottom: none; }
+
+    .timeline-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .timeline-time {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .empty-state {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 16px;
+    }
+
+    @media (max-width: 720px) {
+      th:nth-child(4), td:nth-child(4),
+      th:nth-child(7), td:nth-child(7) {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body data-base-url="{{ base_url }}">
+  <div class="container">
+    <header class="header">
+      <div class="brand">
+        <h1>
+          <span>{{ site_title }}</span>
+          <span class="readonly-pill">Read-Only</span>
+        </h1>
+        <p>Automated software version tracker powered by nvchecker</p>
+      </div>
+      <nav class="quick-links" aria-label="API and feed endpoints">
+        <a class="chip-link" href="/v1/all.json">JSON All</a>
+        <a class="chip-link" href="/v1/index.json">JSON Index</a>
+        <a class="chip-link" href="/feeds/all.xml">Atom Feed</a>
+        <a class="chip-link" href="/health">Health</a>
+      </nav>
+    </header>
+
+    <section class="stats-grid" aria-label="Overview statistics">
+      <div class="stat-card">
+        <div class="stat-label">Total</div>
+        <div class="stat-value">{{ stats.total | default(0) }}</div>
+        <div class="stat-sub">Pending: {{ stats.pending | default(0) }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">OK</div>
+        <div class="stat-value">{{ stats.ok | default(0) }}</div>
+        <div class="stat-sub">Healthy checks</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Stale / Error</div>
+        <div class="stat-value">{{ (stats.stale | default(0)) + (stats.error | default(0)) }}</div>
+        <div class="stat-sub">Stale: {{ stats.stale | default(0) }} · Error: {{ stats.error | default(0) }}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Last Checked</div>
+        <div class="stat-value small-ts js-timestamp" data-ts="{{ stats.last_checked_at or '' }}">
+          {{ stats.last_checked_at or "Never" }}
+        </div>
+        <div class="stat-sub">Updated: <span class="js-timestamp" data-ts="{{ stats.last_updated_at or '' }}">{{ stats.last_updated_at or "Never" }}</span></div>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Tracked packages">
+      <div class="toolbar">
+        <input
+          id="search-input"
+          type="search"
+          placeholder="Search packages by name, id, source, or tag..."
+          aria-label="Search packages"
+        />
+        <select id="category-filter" aria-label="Filter by category">
+          <option value="">All categories</option>
+          {% for cat in categories %}
+          <option value="{{ cat }}">{{ cat }}</option>
+          {% endfor %}
+        </select>
+        <select id="status-filter" aria-label="Filter by status">
+          <option value="">All statuses</option>
+          <option value="ok">ok</option>
+          <option value="stale">stale</option>
+          <option value="error">error</option>
+          <option value="pending">pending</option>
+        </select>
+        <span class="count-note" id="visible-count">{{ packages | length }} packages</span>
+      </div>
+
+      <div class="sub-builder" id="sub-builder">
+        <strong id="sub-selected-count">0 selected</strong>
+        <span>RSS:</span>
+        <code id="sub-rss-url"></code>
+        <button type="button" class="btn" id="copy-sub-rss">Copy RSS</button>
+        <span>JSON:</span>
+        <code id="sub-json-url"></code>
+        <button type="button" class="btn" id="copy-sub-json">Copy JSON</button>
+        <button type="button" class="btn" id="clear-selection">Clear</button>
+      </div>
+
+      <div class="table-wrap">
+        {% if packages %}
+        <table id="packages-table">
+          <thead>
+            <tr>
+              <th style="width: 36px;"><input type="checkbox" id="select-all-visible" aria-label="Select all visible packages" /></th>
+              <th>Package</th>
+              <th>Version</th>
+              <th>Source</th>
+              <th>Category / Tags</th>
+              <th>Status</th>
+              <th>Updated At</th>
+              <th>Endpoints</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for pkg in packages %}
+            <tr
+              class="pkg-row"
+              data-id="{{ pkg.id }}"
+              data-search="{{ (pkg.id ~ ' ' ~ pkg.name ~ ' ' ~ pkg.source ~ ' ' ~ pkg.category ~ ' ' ~ (pkg.tags | join(' '))) | lower }}"
+              data-category="{{ pkg.category }}"
+              data-status="{{ pkg.status }}"
+            >
+              <td>
+                <input type="checkbox" class="pkg-select" value="{{ pkg.id }}" aria-label="Select {{ pkg.name }}" />
+              </td>
+              <td>
+                {% if pkg.homepage %}
+                <a class="pkg-name" href="{{ pkg.homepage }}" target="_blank" rel="noopener noreferrer">{{ pkg.name }}</a>
+                {% else %}
+                <span class="pkg-name">{{ pkg.name }}</span>
+                {% endif %}
+                <span class="pkg-id">{{ pkg.id }}</span>
+              </td>
+              <td>
+                {% if pkg.version %}
+                  {% if pkg.url %}
+                  <a class="version-code" href="{{ pkg.url }}" target="_blank" rel="noopener noreferrer" title="{{ pkg.raw_version or pkg.version }}">{{ pkg.version }}</a>
+                  {% else %}
+                  <span class="version-code" title="{{ pkg.raw_version or pkg.version }}">{{ pkg.version }}</span>
+                  {% endif %}
+                {% else %}
+                  <span class="pkg-id">-</span>
+                {% endif %}
+              </td>
+              <td><span class="pkg-id">{{ pkg.source }}</span></td>
+              <td>
+                <a class="cat-pill" href="/feeds/category/{{ pkg.category | urlencode }}.xml" title="Category Atom feed">{{ pkg.category }}</a>
+                {% if pkg.tags %}
+                <div class="tag-list">
+                  {% for tag in pkg.tags %}
+                  <span class="tag-pill">#{{ tag }}</span>
+                  {% endfor %}
+                </div>
+                {% endif %}
+              </td>
+              <td>
+                <span
+                  class="badge badge-{{ pkg.status }}"
+                  {% if pkg.last_error %}title="{{ pkg.last_error }}"{% endif %}
+                >{{ pkg.status }}</span>
+              </td>
+              <td>
+                <span class="timeline-time js-timestamp" data-ts="{{ pkg.updated_at or '' }}">
+                  {{ pkg.updated_at or "-" }}
+                </span>
+              </td>
+              <td>
+                <div class="btn-group">
+                  <button type="button" class="btn copy-btn" data-path="/v1/pkg/{{ pkg.id | urlencode }}.json">JSON</button>
+                  <button type="button" class="btn copy-btn" data-path="/v1/badges/{{ pkg.id | urlencode }}.json">Badge</button>
+                  <button type="button" class="btn copy-btn" data-path="/feeds/sub.xml?ids={{ pkg.id | urlencode }}">RSS</button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="empty-state" id="no-match-msg" style="display: none;">
+          No packages match the current filters.
+        </div>
+        {% else %}
+        <div class="empty-state">
+          No packages tracked yet. Add packages to <code>configs/nvchecker.toml</code> and run a check.
+        </div>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Recent releases">
+      <div class="section-header">
+        <h2>Recent Releases</h2>
+        <a class="chip-link" href="/feeds/all.xml">Subscribe Atom</a>
+      </div>
+      {% if events %}
+      <ul class="timeline">
+        {% for ev in events %}
+        <li class="timeline-item">
+          <div class="timeline-main">
+            <strong>{{ ev.pkg_name }}</strong>
+            <span class="version-code">
+              {% if ev.old_version %}
+                {{ ev.old_version }} &rarr; {{ ev.new_version }}
+              {% else %}
+                {{ ev.new_version }} (initial)
+              {% endif %}
+            </span>
+            <span class="cat-pill">{{ ev.category }}</span>
+            {% if ev.url %}
+            <a href="{{ ev.url }}" target="_blank" rel="noopener noreferrer">Release</a>
+            {% endif %}
+          </div>
+          <span class="timeline-time js-timestamp" data-ts="{{ ev.detected_at or '' }}">
+            {{ ev.detected_at or "-" }}
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="empty-state">No release events recorded yet.</div>
+      {% endif %}
+    </section>
+
+    <footer class="footer">
+      Strictly read-only dashboard &middot;
+      <a href="/v1/index.json">API Index</a> &middot;
+      <a href="/feeds/all.xml">Atom 1.0</a>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const configuredBase = document.body.getAttribute("data-base-url") || "";
+      const origin = (window.location && window.location.origin && window.location.origin !== "null")
+        ? window.location.origin
+        : configuredBase;
+
+      function formatTimestamps() {
+        const nodes = document.querySelectorAll(".js-timestamp");
+        nodes.forEach(function (el) {
+          const ts = el.getAttribute("data-ts");
+          if (!ts) return;
+          const date = new Date(ts);
+          if (Number.isNaN(date.getTime())) return;
+          el.textContent = date.toLocaleString();
+          el.setAttribute("title", ts);
+        });
+      }
+
+      async function copyText(text, btn) {
+        const original = btn.textContent;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+          }
+          btn.textContent = "Copied!";
+          btn.classList.add("copied");
+          setTimeout(function () {
+            btn.textContent = original;
+            btn.classList.remove("copied");
+          }, 1400);
+        } catch (_err) {
+          window.prompt("Copy URL:", text);
+        }
+      }
+
+      const searchInput = document.getElementById("search-input");
+      const categoryFilter = document.getElementById("category-filter");
+      const statusFilter = document.getElementById("status-filter");
+      const rows = Array.from(document.querySelectorAll(".pkg-row"));
+      const visibleCountEl = document.getElementById("visible-count");
+      const noMatchEl = document.getElementById("no-match-msg");
+
+      function applyFilters() {
+        const q = (searchInput ? searchInput.value : "").trim().toLowerCase();
+        const cat = categoryFilter ? categoryFilter.value : "";
+        const st = statusFilter ? statusFilter.value : "";
+        let visible = 0;
+
+        rows.forEach(function (row) {
+          const matchSearch = !q || (row.dataset.search || "").includes(q);
+          const matchCat = !cat || row.dataset.category === cat;
+          const matchStatus = !st || row.dataset.status === st;
+          const show = matchSearch && matchCat && matchStatus;
+          row.style.display = show ? "" : "none";
+          if (show) visible += 1;
+        });
+
+        if (visibleCountEl) {
+          visibleCountEl.textContent = visible + " package" + (visible === 1 ? "" : "s");
+        }
+        if (noMatchEl) {
+          noMatchEl.style.display = (rows.length > 0 && visible === 0) ? "block" : "none";
+        }
+      }
+
+      if (searchInput) searchInput.addEventListener("input", applyFilters);
+      if (categoryFilter) categoryFilter.addEventListener("change", applyFilters);
+      if (statusFilter) statusFilter.addEventListener("change", applyFilters);
+
+      document.querySelectorAll(".copy-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          const path = btn.getAttribute("data-path") || "";
+          copyText(origin + path, btn);
+        });
+      });
+
+      const checkboxes = Array.from(document.querySelectorAll(".pkg-select"));
+      const selectAll = document.getElementById("select-all-visible");
+      const subBuilder = document.getElementById("sub-builder");
+      const subCountEl = document.getElementById("sub-selected-count");
+      const subRssCode = document.getElementById("sub-rss-url");
+      const subJsonCode = document.getElementById("sub-json-url");
+      const copySubRss = document.getElementById("copy-sub-rss");
+      const copySubJson = document.getElementById("copy-sub-json");
+      const clearSelection = document.getElementById("clear-selection");
+
+      function updateSubBuilder() {
+        const selected = checkboxes.filter(function (cb) { return cb.checked; }).map(function (cb) { return cb.value; });
+        if (!subBuilder) return;
+        if (selected.length === 0) {
+          subBuilder.classList.remove("active");
+          return;
+        }
+        const joined = encodeURIComponent(selected.join(",")).replace(/%2C/g, ",");
+        const rssUrl = origin + "/feeds/sub.xml?ids=" + joined;
+        const jsonUrl = origin + "/v1/sub.json?ids=" + joined;
+        subCountEl.textContent = selected.length + " selected";
+        subRssCode.textContent = rssUrl;
+        subJsonCode.textContent = jsonUrl;
+        subBuilder.classList.add("active");
+      }
+
+      checkboxes.forEach(function (cb) {
+        cb.addEventListener("change", updateSubBuilder);
+      });
+
+      if (selectAll) {
+        selectAll.addEventListener("change", function () {
+          checkboxes.forEach(function (cb) {
+            const row = cb.closest(".pkg-row");
+            if (!row || row.style.display !== "none") {
+              cb.checked = selectAll.checked;
+            }
+          });
+          updateSubBuilder();
+        });
+      }
+
+      if (copySubRss) {
+        copySubRss.addEventListener("click", function () {
+          copyText(subRssCode.textContent || "", copySubRss);
+        });
+      }
+      if (copySubJson) {
+        copySubJson.addEventListener("click", function () {
+          copyText(subJsonCode.textContent || "", copySubJson);
+        });
+      }
+      if (clearSelection) {
+        clearSelection.addEventListener("click", function () {
+          checkboxes.forEach(function (cb) { cb.checked = false; });
+          if (selectAll) selectAll.checked = false;
+          updateSubBuilder();
+        });
+      }
+
+      formatTimestamps();
+    })();
+  </script>
+</body>
+</html>

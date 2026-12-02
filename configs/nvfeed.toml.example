@@ -1,0 +1,59 @@
+[server]
+host = "0.0.0.0"
+port = 8000
+base_url = "http://localhost:8000"
+site_title = "nvfeed"
+
+[nvchecker]
+config_path = "./configs/nvchecker.toml.example"
+auto_reload = true
+reload_interval = "30s"
+command = "nvchecker"
+
+[database]
+path = "./data/nvfeed.db"
+
+[defaults]
+interval = "6h"
+category = "uncategorized"
+notify = ["default"]
+notify_on_init = false
+failure_alert_threshold = 3
+
+[notify.groups]
+default = ["${APPRISE_DEFAULT_URL}"]
+health = ["${APPRISE_HEALTH_URL}"]
+
+[notify.options]
+aggregate = true
+max_retries = 3
+
+# Optional per-package metadata overrides.
+# Packages in nvchecker.toml automatically inherit [defaults] even if omitted here.
+
+[packages.vscode]
+name = "Visual Studio Code"
+category = "dev"
+homepage = "https://code.visualstudio.com/"
+tags = ["editor", "ide"]
+interval = "6h"
+
+[packages.neovim]
+name = "Neovim"
+category = "dev"
+homepage = "https://neovim.io/"
+tags = ["editor", "terminal"]
+
+[packages.caddy]
+name = "Caddy"
+category = "infra"
+homepage = "https://caddyserver.com/"
+tags = ["web-server", "proxy"]
+interval = "12h"
+
+[packages.uv]
+name = "uv"
+category = "dev"
+homepage = "https://docs.astral.sh/uv/"
+tags = ["python", "packaging"]
+# notify = []  # Uncomment to silence notifications for this package

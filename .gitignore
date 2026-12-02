@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local environment & runtime data
+.env
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# User configs (keep *.example tracked)
+configs/nvchecker.toml
+configs/nvfeed.toml
+configs/keyfile.toml
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Agents
+.agents/

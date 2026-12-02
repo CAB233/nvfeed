@@ -1,0 +1,31 @@
+# Pure native nvchecker configuration file.
+# Works standalone with: nvchecker -c configs/nvchecker.toml
+# Never add nvfeed-specific metadata here; put overrides in configs/nvfeed.toml.
+
+[__config__]
+max_concurrency = 10
+keyfile = "keyfile.toml"
+# proxy = "http://127.0.0.1:7890"
+# oldver = "old_ver.json"
+# newver = "new_ver.json"
+
+[vscode]
+source = "github"
+github = "microsoft/vscode"
+use_latest_release = true
+
+[neovim]
+source = "github"
+github = "neovim/neovim"
+use_latest_release = true
+prefix = "v"
+
+[caddy]
+source = "github"
+github = "caddyserver/caddy"
+use_latest_release = true
+prefix = "v"
+
+[uv]
+source = "pypi"
+pypi = "uv"

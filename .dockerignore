@@ -1,0 +1,13 @@
+# Ignore everything by default (whitelist mode)
+*
+
+# Allow only files needed for building the image
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!src/**
+
+# Exclude Python bytecode caches under src/
+**/__pycache__/
+**/*.py[cod]

@@ -1,0 +1,322 @@
+"""Unit tests for nvfeed settings, nvchecker config parsing, merging, and subset export."""
+
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+import nvchecker.core
+import pytest
+
+from nvfeed.nvconfig import (
+    load_nvchecker_config,
+    merge_configs,
+    write_subset_nvchecker_config,
+)
+from nvfeed.settings import AppSettings, load_settings, parse_duration
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class TestParseDuration:
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("30s", 30),
+            ("5m", 300),
+            ("6h", 21600),
+            ("1d", 86400),
+            (" 15M ", 900),
+            ("2H", 7200),
+        ],
+    )
+    def test_valid_durations(self, raw: str, expected: int) -> None:
+        assert parse_duration(raw) == expected
+
+    @pytest.mark.parametrize(
+        "raw",
+        [
+            "",
+            "   ",
+            "0s",
+            "-5m",
+            "10",
+            "10w",
+            "abc",
+            "1.5h",
+            "s",
+        ],
+    )
+    def test_invalid_durations_raise(self, raw: str) -> None:
+        with pytest.raises(ValueError):
+            parse_duration(raw)
+
+    def test_non_string_raises(self) -> None:
+        with pytest.raises(ValueError):
+            parse_duration(123)  # type: ignore[arg-type]
+
+
+class TestLoadSettings:
+    def test_loads_example_settings_and_drops_blank_notify_urls(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("APPRISE_DEFAULT_URL", raising=False)
+        monkeypatch.setenv("APPRISE_HEALTH_URL", "tgram://token/chat")
+
+        example_path = REPO_ROOT / "configs" / "nvfeed.toml.example"
+        settings = load_settings(example_path)
+
+        assert settings.config_path == example_path
+        assert settings.server.port == 8000
+        assert settings.nvchecker.auto_reload is True
+        assert settings.defaults.interval == "6h"
+        assert settings.notify.groups["default"] == []
+        assert settings.notify.groups["health"] == ["tgram://token/chat"]
+        assert "vscode" in settings.packages
+        assert settings.packages["vscode"].name == "Visual Studio Code"
+
+    def test_expands_env_vars_and_preserves_non_blank_urls(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("SITE_TITLE", "My Release Radar")
+        monkeypatch.setenv("URL_A", "discord://123/abc")
+        monkeypatch.setenv("URL_BLANK", "   ")
+        monkeypatch.delenv("URL_UNSET", raising=False)
+
+        cfg = tmp_path / "nvfeed.toml"
+        cfg.write_text(
+            """
+[server]
+site_title = "${SITE_TITLE}"
+
+[notify.groups]
+default = ["${URL_A}", "${URL_BLANK}", "${URL_UNSET}", "mailto://a:b@c"]
+""",
+            encoding="utf-8",
+        )
+
+        settings = load_settings(cfg)
+        assert settings.server.site_title == "My Release Radar"
+        assert settings.notify.groups["default"] == [
+            "discord://123/abc",
+            "mailto://a:b@c",
+        ]
+
+    def test_invalid_package_interval_rejected(self, tmp_path: Path) -> None:
+        cfg = tmp_path / "nvfeed.toml"
+        cfg.write_text(
+            """
+[packages.demo]
+interval = "bad-interval"
+""",
+            encoding="utf-8",
+        )
+        with pytest.raises(ValueError, match="Invalid interval"):
+            load_settings(cfg)
+
+
+class TestNvcheckerConfig:
+    def test_example_nvchecker_toml_is_pure_native(self) -> None:
+        example_path = REPO_ROOT / "configs" / "nvchecker.toml.example"
+        nv_cfg = load_nvchecker_config(example_path)
+
+        assert set(nv_cfg.entries) == {"vscode", "neovim", "caddy", "uv"}
+        assert nv_cfg.global_config["max_concurrency"] == 10
+        assert nv_cfg.global_config["keyfile"] == "keyfile.toml"
+
+        # Verify native nvchecker loads it cleanly with zero nvfeed-specific lock-in
+        native_entries, native_opts = nvchecker.core.load_file(
+            str(example_path), use_keymanager=False
+        )
+        assert set(native_entries.keys()) == {"vscode", "neovim", "caddy", "uv"}
+        assert native_opts.max_concurrency == 10
+
+    def test_skips_non_dict_sections_and_validates_source(self, tmp_path: Path) -> None:
+        cfg_file = tmp_path / "nvchecker.toml"
+        cfg_file.write_text(
+            """
+stray_scalar = "ignored"
+
+[__config__]
+max_concurrency = 5
+
+[pkg_ok]
+source = "pypi"
+pypi = "httpx"
+""",
+            encoding="utf-8",
+        )
+        nv_cfg = load_nvchecker_config(cfg_file)
+        assert list(nv_cfg.entries.keys()) == ["pkg_ok"]
+        assert nv_cfg.entries["pkg_ok"].source == "pypi"
+
+        bad_cfg = tmp_path / "bad_nvchecker.toml"
+        bad_cfg.write_text(
+            """
+[missing_source]
+github = "owner/repo"
+""",
+            encoding="utf-8",
+        )
+        with pytest.raises(ValueError, match="missing a valid 'source' field"):
+            load_nvchecker_config(bad_cfg)
+
+    def test_merge_configs_defaults_silence_and_orphan_warnings(
+        self, tmp_path: Path
+    ) -> None:
+        nv_path = tmp_path / "nvchecker.toml"
+        nv_path.write_text(
+            """
+[pkg_default]
+source = "pypi"
+
+[pkg_silent]
+source = "github"
+github = "a/b"
+
+[pkg_inherit_cat]
+source = "github"
+github = "c/d"
+
+[pkg_explicit_uncat]
+source = "pypi"
+""",
+            encoding="utf-8",
+        )
+        feed_path = tmp_path / "nvfeed.toml"
+        feed_path.write_text(
+            """
+[defaults]
+interval = "2h"
+category = "tools"
+notify = ["default", "ops"]
+
+[packages.pkg_silent]
+name = "Silent Pkg"
+interval = "30m"
+notify = []
+
+[packages.pkg_inherit_cat]
+tags = ["cli"]
+
+[packages.pkg_explicit_uncat]
+category = "uncategorized"
+
+[packages.orphan_pkg]
+name = "Orphan"
+""",
+            encoding="utf-8",
+        )
+
+        nv_cfg = load_nvchecker_config(nv_path)
+        settings = load_settings(feed_path)
+        merged, warnings = merge_configs(nv_cfg, settings)
+
+        assert set(merged.keys()) == {
+            "pkg_default",
+            "pkg_silent",
+            "pkg_inherit_cat",
+            "pkg_explicit_uncat",
+        }
+        # Omitted from nvfeed.toml -> works automatically with defaults
+        assert merged["pkg_default"].name == "pkg_default"
+        assert merged["pkg_default"].category == "tools"
+        assert merged["pkg_default"].interval_seconds == 7200
+        assert merged["pkg_default"].notify_groups == ["default", "ops"]
+
+        # notify = [] means silent, notify = None inherits defaults
+        assert merged["pkg_silent"].name == "Silent Pkg"
+        assert merged["pkg_silent"].interval_seconds == 1800
+        assert merged["pkg_silent"].notify_groups == []
+        assert merged["pkg_inherit_cat"].notify_groups == ["default", "ops"]
+        assert merged["pkg_inherit_cat"].category == "tools"
+        assert merged["pkg_explicit_uncat"].category == "uncategorized"
+
+        # Orphan entry in nvfeed.toml produces a warning
+        assert len(warnings) == 1
+        assert "orphan_pkg" in warnings[0]
+
+    def test_write_subset_nvchecker_config_resolves_keyfile_and_never_mutates_source(
+        self, tmp_path: Path
+    ) -> None:
+        src_dir = tmp_path / "configs"
+        src_dir.mkdir()
+        keyfile = src_dir / "keyfile.toml"
+        keyfile.write_text('[keys]\n"github.com" = "secret"\n', encoding="utf-8")
+
+        nv_path = src_dir / "nvchecker.toml"
+        original_toml = """
+[__config__]
+max_concurrency = 4
+keyfile = "keyfile.toml"
+oldver = "old.json"
+newver = "new.json"
+
+[alpha]
+source = "manual"
+manual = "1.0.0"
+
+[beta]
+source = "manual"
+manual = "2.0.0"
+"""
+        nv_path.write_text(original_toml, encoding="utf-8")
+        nv_cfg = load_nvchecker_config(nv_path)
+
+        out_dir = tmp_path / "run_tmp"
+        cfg_path, oldver_path, newver_path = write_subset_nvchecker_config(
+            nv_cfg, ["beta"], out_dir
+        )
+
+        assert cfg_path.exists()
+        assert oldver_path == out_dir / "oldver.json"
+        assert newver_path == out_dir / "newver.json"
+
+        parsed = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
+        assert parsed["__config__"]["max_concurrency"] == 4
+        assert parsed["__config__"]["keyfile"] == str(keyfile.resolve())
+        assert parsed["__config__"]["oldver"] == str(oldver_path)
+        assert parsed["__config__"]["newver"] == str(newver_path)
+        assert "alpha" not in parsed
+        assert parsed["beta"]["manual"] == "2.0.0"
+
+        # Native nvchecker loads subset config with keymanager cleanly
+        entries, opts = nvchecker.core.load_file(str(cfg_path), use_keymanager=True)
+        assert list(entries.keys()) == ["beta"]
+        assert opts.keymanager.get_key("github.com") == "secret"
+
+        # Original nvchecker.toml is completely untouched
+        assert nv_path.read_text(encoding="utf-8") == original_toml
+
+    def test_write_subset_omits_missing_keyfile_and_rejects_unknown_id(
+        self, tmp_path: Path
+    ) -> None:
+        nv_path = tmp_path / "nvchecker.toml"
+        nv_path.write_text(
+            """
+[__config__]
+keyfile = "nonexistent_keyfile.toml"
+
+[alpha]
+source = "manual"
+manual = "1.0.0"
+""",
+            encoding="utf-8",
+        )
+        nv_cfg = load_nvchecker_config(nv_path)
+        cfg_path, _, _ = write_subset_nvchecker_config(
+            nv_cfg, ["alpha"], tmp_path / "subset"
+        )
+        parsed = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
+        assert "keyfile" not in parsed["__config__"]
+
+        entries, _ = nvchecker.core.load_file(str(cfg_path), use_keymanager=True)
+        assert list(entries.keys()) == ["alpha"]
+
+        with pytest.raises(KeyError):
+            write_subset_nvchecker_config(nv_cfg, ["missing"], tmp_path / "subset2")
+
+    def test_default_app_settings_constructible(self) -> None:
+        settings = AppSettings()
+        assert settings.server.port == 8000
+        assert settings.defaults.notify == ["default"]

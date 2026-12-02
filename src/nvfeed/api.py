@@ -1,0 +1,402 @@
+"""Read-only HTTP API and dashboard routes for nvfeed."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
+from datetime import datetime, timezone
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
+import jinja2
+
+import nvfeed
+from nvfeed.db import Database
+from nvfeed.feeds import ATOM_MEDIA_TYPE, render_atom_feed
+from nvfeed.models import PackageRecord
+from nvfeed.settings import AppSettings
+
+CACHE_CONTROL_HEADER = "public, max-age=60"
+TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+
+BADGE_COLORS: dict[str, str] = {
+    "ok": "brightgreen",
+    "stale": "yellow",
+    "error": "red",
+    "pending": "lightgrey",
+}
+
+
+def _dt_iso(value: datetime | str | None) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            return None
+        try:
+            dt = datetime.fromisoformat(stripped.replace("Z", "+00:00"))
+        except ValueError:
+            return stripped
+    else:
+        dt = value
+
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    else:
+        dt = dt.astimezone(timezone.utc)
+    return dt.isoformat().replace("+00:00", "Z")
+
+
+def _normalize_stats(stats: dict[str, Any]) -> dict[str, Any]:
+    normalized: dict[str, Any] = {}
+    for key, value in stats.items():
+        if isinstance(value, datetime) or key in ("last_checked_at", "last_updated_at"):
+            normalized[key] = _dt_iso(value)
+        else:
+            normalized[key] = value
+    return normalized
+
+
+def _serialize_package(pkg: PackageRecord) -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "id": pkg.id,
+        "name": pkg.name,
+        "version": pkg.version,
+        "raw_version": pkg.raw_version,
+        "source": pkg.source,
+        "category": pkg.category,
+        "tags": list(pkg.tags),
+        "homepage": pkg.homepage,
+        "url": pkg.url,
+        "status": pkg.status,
+        "updated_at": _dt_iso(pkg.updated_at),
+        "checked_at": _dt_iso(pkg.checked_at),
+        "extra": dict(pkg.extra),
+    }
+
+
+def _compute_generated_at(
+    stats: dict[str, Any],
+    packages: list[PackageRecord],
+) -> str:
+    candidates: list[datetime] = []
+    for key in ("last_checked_at", "last_updated_at"):
+        iso = _dt_iso(stats.get(key))
+        if iso:
+            try:
+                candidates.append(datetime.fromisoformat(iso.replace("Z", "+00:00")))
+            except ValueError:
+                pass
+    for pkg in packages:
+        for dt_val in (pkg.checked_at, pkg.updated_at):
+            iso = _dt_iso(dt_val)
+            if iso:
+                try:
+                    candidates.append(datetime.fromisoformat(iso.replace("Z", "+00:00")))
+                except ValueError:
+                    pass
+    if not candidates:
+        return "1970-01-01T00:00:00Z"
+    return _dt_iso(max(candidates)) or "1970-01-01T00:00:00Z"
+
+
+def _parse_ids(ids: str | None) -> list[str] | None:
+    if not ids:
+        return None
+    parsed = [item.strip() for item in ids.split(",") if item.strip()]
+    return parsed or None
+
+
+def _compute_etag(body: bytes) -> str:
+    digest = hashlib.sha256(body).hexdigest()[:32]
+    return f'"{digest}"'
+
+
+def _strip_weak(tag: str) -> str:
+    cleaned = tag.strip()
+    if cleaned.startswith(("W/", "w/")):
+        return cleaned[2:].strip()
+    return cleaned
+
+
+def _etag_matches(if_none_match: str | None, etag: str) -> bool:
+    if not if_none_match:
+        return False
+    target = _strip_weak(etag)
+    for candidate in if_none_match.split(","):
+        cleaned = candidate.strip()
+        if cleaned == "*" or _strip_weak(cleaned) == target:
+            return True
+    return False
+
+
+def _json_response(request: Request, payload: Any) -> Response:
+    body = json.dumps(
+        payload,
+        ensure_ascii=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    etag = _compute_etag(body)
+    headers = {
+        "ETag": etag,
+        "Cache-Control": CACHE_CONTROL_HEADER,
+    }
+    if _etag_matches(request.headers.get("if-none-match"), etag):
+        return Response(status_code=304, headers=headers)
+    return Response(
+        content=body,
+        status_code=200,
+        media_type="application/json",
+        headers=headers,
+    )
+
+
+def _atom_response(request: Request, xml_text: str) -> Response:
+    body = xml_text.encode("utf-8")
+    etag = _compute_etag(body)
+    headers = {
+        "ETag": etag,
+        "Cache-Control": CACHE_CONTROL_HEADER,
+    }
+    if _etag_matches(request.headers.get("if-none-match"), etag):
+        return Response(status_code=304, headers=headers)
+    return Response(
+        content=body,
+        status_code=200,
+        media_type=ATOM_MEDIA_TYPE,
+        headers=headers,
+    )
+
+
+def create_app(
+    db: Database,
+    settings: AppSettings,
+    lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
+) -> FastAPI:
+    """Create the strictly read-only FastAPI application for nvfeed."""
+    app = FastAPI(
+        title=settings.server.site_title,
+        version=getattr(nvfeed, "__version__", "0.1.0"),
+        lifespan=lifespan,
+    )
+    app.state.db = db
+    app.state.settings = settings
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_methods=["GET", "HEAD", "OPTIONS"],
+        allow_headers=["*"],
+        expose_headers=["ETag", "Cache-Control"],
+    )
+
+    jinja_env = jinja2.Environment(
+        loader=jinja2.FileSystemLoader(str(TEMPLATES_DIR)),
+        autoescape=jinja2.select_autoescape(["html", "xml"]),
+    )
+
+    @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
+    async def dashboard(request: Request) -> HTMLResponse:
+        current_db: Database = request.app.state.db
+        current_settings: AppSettings = request.app.state.settings
+
+        packages = await current_db.list_packages()
+        categories = await current_db.list_categories()
+        events = await current_db.list_release_events(limit=30)
+        stats = _normalize_stats(await current_db.get_stats())
+
+        pkg_views = [
+            {
+                "id": pkg.id,
+                "name": pkg.name,
+                "version": pkg.version,
+                "raw_version": pkg.raw_version,
+                "source": pkg.source,
+                "category": pkg.category,
+                "tags": list(pkg.tags),
+                "homepage": pkg.homepage,
+                "url": pkg.url,
+                "status": pkg.status,
+                "updated_at": _dt_iso(pkg.updated_at),
+                "checked_at": _dt_iso(pkg.checked_at),
+                "last_error": pkg.last_error,
+            }
+            for pkg in packages
+        ]
+        event_views = [
+            {
+                "id": ev.id,
+                "pkg_id": ev.pkg_id,
+                "pkg_name": ev.pkg_name,
+                "category": ev.category,
+                "old_version": ev.old_version,
+                "new_version": ev.new_version,
+                "url": ev.url,
+                "detected_at": _dt_iso(ev.detected_at),
+            }
+            for ev in events
+        ]
+
+        template = jinja_env.get_template("index.html")
+        rendered = template.render(
+            site_title=current_settings.server.site_title,
+            base_url=current_settings.server.base_url.rstrip("/"),
+            packages=pkg_views,
+            categories=categories,
+            events=event_views,
+            stats=stats,
+        )
+        return HTMLResponse(content=rendered)
+
+    @app.api_route("/v1/pkg/{pkg_id}.json", methods=["GET", "HEAD"])
+    async def get_package_json(pkg_id: str, request: Request) -> Response:
+        current_db: Database = request.app.state.db
+        pkg = await current_db.get_package(pkg_id)
+        if pkg is None:
+            raise HTTPException(status_code=404, detail=f"Package '{pkg_id}' not found")
+        return _json_response(request, _serialize_package(pkg))
+
+    @app.api_route("/v1/all.json", methods=["GET", "HEAD"])
+    async def get_all_json(request: Request) -> Response:
+        current_db: Database = request.app.state.db
+        packages = await current_db.list_packages()
+        stats = await current_db.get_stats()
+        payload = {
+            "schema_version": 1,
+            "generated_at": _compute_generated_at(stats, packages),
+            "count": len(packages),
+            "packages": {pkg.id: _serialize_package(pkg) for pkg in packages},
+        }
+        return _json_response(request, payload)
+
+    @app.api_route("/v1/index.json", methods=["GET", "HEAD"])
+    async def get_index_json(request: Request) -> Response:
+        current_db: Database = request.app.state.db
+        current_settings: AppSettings = request.app.state.settings
+        packages = await current_db.list_packages()
+        categories = await current_db.list_categories()
+        stats = _normalize_stats(await current_db.get_stats())
+        base = current_settings.server.base_url.rstrip("/")
+
+        payload = {
+            "schema_version": 1,
+            "site_title": current_settings.server.site_title,
+            "stats": stats,
+            "categories": categories,
+            "packages": [
+                {
+                    "id": pkg.id,
+                    "name": pkg.name,
+                    "version": pkg.version,
+                    "category": pkg.category,
+                    "tags": list(pkg.tags),
+                    "status": pkg.status,
+                    "updated_at": _dt_iso(pkg.updated_at),
+                    "checked_at": _dt_iso(pkg.checked_at),
+                    "json_url": f"{base}/v1/pkg/{quote(pkg.id, safe='')}.json",
+                    "badge_url": f"{base}/v1/badges/{quote(pkg.id, safe='')}.json",
+                }
+                for pkg in packages
+            ],
+        }
+        return _json_response(request, payload)
+
+    @app.api_route("/v1/sub.json", methods=["GET", "HEAD"])
+    async def get_sub_json(
+        request: Request,
+        ids: str | None = Query(default=None),
+        category: str | None = Query(default=None),
+        tag: str | None = Query(default=None),
+        status: str | None = Query(default=None),
+    ) -> Response:
+        current_db: Database = request.app.state.db
+        packages = await current_db.list_packages(
+            ids=_parse_ids(ids),
+            category=category or None,
+            tag=tag or None,
+            status=status or None,
+        )
+        payload = {
+            "schema_version": 1,
+            "count": len(packages),
+            "packages": {pkg.id: _serialize_package(pkg) for pkg in packages},
+        }
+        return _json_response(request, payload)
+
+    @app.api_route("/v1/badges/{pkg_id}.json", methods=["GET", "HEAD"])
+    async def get_badge_json(pkg_id: str, request: Request) -> Response:
+        current_db: Database = request.app.state.db
+        pkg = await current_db.get_package(pkg_id)
+        if pkg is None:
+            raise HTTPException(status_code=404, detail=f"Package '{pkg_id}' not found")
+        payload = {
+            "schemaVersion": 1,
+            "label": pkg.name,
+            "message": pkg.version or "unknown",
+            "color": BADGE_COLORS.get(pkg.status, "lightgrey"),
+        }
+        return _json_response(request, payload)
+
+    @app.api_route("/feeds/all.xml", methods=["GET", "HEAD"])
+    async def get_all_feed(request: Request) -> Response:
+        current_db: Database = request.app.state.db
+        current_settings: AppSettings = request.app.state.settings
+        events = await current_db.list_release_events(limit=50)
+        base = current_settings.server.base_url.rstrip("/")
+        xml_text = render_atom_feed(
+            title=f"{current_settings.server.site_title} - All Releases",
+            feed_url=f"{base}/feeds/all.xml",
+            site_url=base or "/",
+            events=events,
+        )
+        return _atom_response(request, xml_text)
+
+    @app.api_route("/feeds/category/{category}.xml", methods=["GET", "HEAD"])
+    async def get_category_feed(category: str, request: Request) -> Response:
+        current_db: Database = request.app.state.db
+        current_settings: AppSettings = request.app.state.settings
+        events = await current_db.list_release_events(category=category, limit=50)
+        base = current_settings.server.base_url.rstrip("/")
+        xml_text = render_atom_feed(
+            title=f"{current_settings.server.site_title} - {category}",
+            feed_url=f"{base}/feeds/category/{quote(category, safe='')}.xml",
+            site_url=base or "/",
+            events=events,
+        )
+        return _atom_response(request, xml_text)
+
+    @app.api_route("/feeds/sub.xml", methods=["GET", "HEAD"])
+    async def get_sub_feed(
+        request: Request,
+        ids: str | None = Query(default=None),
+    ) -> Response:
+        current_db: Database = request.app.state.db
+        current_settings: AppSettings = request.app.state.settings
+        pkg_ids = _parse_ids(ids)
+        events = await current_db.list_release_events(pkg_ids=pkg_ids, limit=50)
+        base = current_settings.server.base_url.rstrip("/")
+        suffix = f"?ids={quote(','.join(pkg_ids), safe=',')}" if pkg_ids else ""
+        title_suffix = f"Subscription ({', '.join(pkg_ids)})" if pkg_ids else "Subscription"
+        xml_text = render_atom_feed(
+            title=f"{current_settings.server.site_title} - {title_suffix}",
+            feed_url=f"{base}/feeds/sub.xml{suffix}",
+            site_url=base or "/",
+            events=events,
+        )
+        return _atom_response(request, xml_text)
+
+    @app.api_route("/health", methods=["GET", "HEAD"])
+    async def get_health(request: Request) -> Response:
+        current_db: Database = request.app.state.db
+        stats = _normalize_stats(await current_db.get_stats())
+        return _json_response(request, {"status": "ok", "stats": stats})
+
+    return app
