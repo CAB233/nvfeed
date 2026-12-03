@@ -20,9 +20,8 @@ data/
 *.db-shm
 
 # User configs (keep *.example tracked)
-config/nvchecker.toml
-config/nvfeed.toml
-config/keyfile.toml
+config/**
+!config/*.example
 
 # Editors / OS
 .DS_Store
