@@ -244,8 +244,10 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     resp = await client.get("/")
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
+    assert "Accept-Language" in resp.headers.get("vary", "")
 
     html = resp.text
+    assert '<html lang="en">' in html
     assert "Test nvfeed" in html
     assert "Visual Studio Code" in html
     assert "1.96.2" in html
@@ -265,19 +267,36 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert html.index('id="recent-releases"') < html.index('id="all-packages"')
     assert html.count('class="recent-row"') == 3
 
-    # Icon-only controls grouped together on the right (RSS + Docs + Theme), modal, favicon, i18n, sticky footer
+    # Icon-only controls grouped together on the right (RSS + Docs + Theme), modal, favicon, sticky footer
     assert 'id="atom-link"' in html
     assert 'id="docs-toggle"' in html
     assert 'id="docs-modal"' in html
     assert html.index('class="quick-links"') < html.index('class="controls"')
     assert html.index('class="controls"') < html.index('id="atom-link"') < html.index('id="docs-toggle"') < html.index('id="theme-toggle"')
     assert 'rel="icon"' in html
+    assert "Recent Updates" in html
     assert "Powered by" in html
     assert "https://github.com/CAB233/nvfeed" in html
     assert "nvchecker" in html
-    assert "驱动" in html
     assert "margin-top: auto;" in html
-    assert "最近更新" in html
+    assert "最近更新" not in html
+
+    # Server-side i18n via Accept-Language avoids initial language flash
+    zh_resp = await client.get("/", headers={"Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"})
+    assert zh_resp.status_code == 200
+    assert "Accept-Language" in zh_resp.headers.get("vary", "")
+    zh_html = zh_resp.text
+    assert '<html lang="zh-CN">' in zh_html
+    assert "最近更新" in zh_html
+    assert "全部软件包" in zh_html
+    assert "共 4 个软件包" in zh_html
+    assert "驱动" in zh_html
+    assert "Recent Updates" not in zh_html
+
+    en_pref_resp = await client.get("/", headers={"Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8"})
+    assert en_pref_resp.status_code == 200
+    assert '<html lang="en">' in en_pref_resp.text
+    assert "Recent Updates" in en_pref_resp.text
 
     fav_resp = await client.get("/favicon.ico")
     assert fav_resp.status_code == 200

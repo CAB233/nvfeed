@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ t.html_lang }}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -592,7 +592,15 @@
     }
   </style>
 </head>
-<body data-base-url="{{ base_url }}">
+<body
+  data-base-url="{{ base_url }}"
+  data-lang="{{ lang }}"
+  data-locale="{{ t.locale }}"
+  data-theme-to-dark="{{ t.theme_to_dark }}"
+  data-theme-to-light="{{ t.theme_to_light }}"
+  data-copied="{{ t.copied }}"
+  data-copy-prompt="{{ t.copy_prompt }}"
+>
   <div class="container">
     <header class="header">
       <div class="brand">
@@ -605,31 +613,31 @@
         </svg>
         <div>
           <h1>{{ site_title }}</h1>
-          <p data-i18n="subtitle">Software release tracker powered by nvchecker</p>
+          <p>{{ t.subtitle }}</p>
         </div>
       </div>
 
       <div class="header-actions">
         <nav class="quick-links" aria-label="API endpoints">
-          <a class="chip-link" href="/v1/all.json" data-i18n="nav_json_all">JSON All</a>
-          <a class="chip-link" href="/v1/index.json" data-i18n="nav_json_index">JSON Index</a>
+          <a class="chip-link" href="/v1/all.json">{{ t.nav_json_all }}</a>
+          <a class="chip-link" href="/v1/index.json">{{ t.nav_json_index }}</a>
         </nav>
 
         <div class="controls">
-          <a class="icon-btn" id="atom-link" href="/feeds/atom.xml" title="Atom Feed" aria-label="Atom Feed">
+          <a class="icon-btn" id="atom-link" href="/feeds/atom.xml" title="{{ t.nav_atom }}" aria-label="{{ t.nav_atom }}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 11a9 9 0 0 1 9 9"></path>
               <path d="M4 4a16 16 0 0 1 16 16"></path>
               <circle cx="5" cy="19" r="1.2" fill="currentColor"></circle>
             </svg>
           </a>
-          <button type="button" class="icon-btn" id="docs-toggle" title="Usage & API Reference" aria-label="Usage & API Reference" aria-haspopup="dialog" aria-controls="docs-modal">
+          <button type="button" class="icon-btn" id="docs-toggle" title="{{ t.docs_toggle_title }}" aria-label="{{ t.docs_toggle_title }}" aria-haspopup="dialog" aria-controls="docs-modal">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
               <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
             </svg>
           </button>
-          <button type="button" class="icon-btn" id="theme-toggle" title="Toggle dark mode" aria-label="Toggle dark mode">
+          <button type="button" class="icon-btn" id="theme-toggle" title="{{ t.theme_to_dark }}" aria-label="{{ t.theme_to_dark }}">
             <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="4"></circle>
               <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
@@ -642,9 +650,9 @@
       </div>
     </header>
 
-    <section class="panel" id="recent-releases" aria-label="Recent updates">
+    <section class="panel" id="recent-releases" aria-label="{{ t.recent_title }}">
       <div class="section-header">
-        <h2 data-i18n="recent_title">Recent Updates</h2>
+        <h2>{{ t.recent_title }}</h2>
       </div>
       <div class="table-wrap">
         {% set recent_events = events[:3] %}
@@ -652,11 +660,11 @@
         <table id="recent-table">
           <thead>
             <tr>
-              <th data-i18n="col_package">Package</th>
-              <th data-i18n="col_change">Version</th>
-              <th data-i18n="col_category">Category</th>
-              <th data-i18n="col_detected">Detected At</th>
-              <th data-i18n="col_link">Link</th>
+              <th>{{ t.col_package }}</th>
+              <th>{{ t.col_change }}</th>
+              <th>{{ t.col_category }}</th>
+              <th>{{ t.col_detected }}</th>
+              <th>{{ t.col_link }}</th>
             </tr>
           </thead>
           <tbody>
@@ -671,7 +679,7 @@
                   {% if ev.old_version %}
                     <span class="version-old">{{ ev.old_version }}</span><span class="version-arrow">&rarr;</span><span>{{ ev.new_version }}</span>
                   {% else %}
-                    <span>{{ ev.new_version }}</span> <span class="mono-muted" data-i18n="initial_tag">(initial)</span>
+                    <span>{{ ev.new_version }}</span> <span class="mono-muted">{{ t.initial_tag }}</span>
                   {% endif %}
                 </span>
               </td>
@@ -685,7 +693,7 @@
               </td>
               <td>
                 {% if ev.url %}
-                <a class="btn" href="{{ ev.url }}" target="_blank" rel="noopener noreferrer" data-i18n="release_link">Release</a>
+                <a class="btn" href="{{ ev.url }}" target="_blank" rel="noopener noreferrer">{{ t.release_link }}</a>
                 {% else %}
                 <span class="pkg-id">-</span>
                 {% endif %}
@@ -695,49 +703,48 @@
           </tbody>
         </table>
         {% else %}
-        <div class="empty-state" data-i18n="empty_recent">No release events recorded yet.</div>
+        <div class="empty-state">{{ t.empty_recent }}</div>
         {% endif %}
       </div>
     </section>
 
-    <section class="panel" id="all-packages" aria-label="All packages">
+    <section class="panel" id="all-packages" aria-label="{{ t.all_title }}">
       <div class="section-header">
-        <h2 data-i18n="all_title">All Packages</h2>
-        <span class="count-note" id="visible-count">{{ packages | length }} packages</span>
+        <h2>{{ t.all_title }}</h2>
+        <span class="count-note" id="visible-count">{{ pkg_count_label }}</span>
       </div>
 
       <div class="toolbar">
         <input
           id="search-input"
           type="search"
-          placeholder="Search packages by name, id, source, or tag..."
-          data-i18n-placeholder="search_placeholder"
-          aria-label="Search packages"
+          placeholder="{{ t.search_placeholder }}"
+          aria-label="{{ t.search_placeholder }}"
         />
-        <select id="category-filter" aria-label="Filter by category">
-          <option value="" data-i18n="all_categories">All categories</option>
+        <select id="category-filter" aria-label="{{ t.all_categories }}">
+          <option value="">{{ t.all_categories }}</option>
           {% for cat in categories %}
           <option value="{{ cat }}">{{ cat }}</option>
           {% endfor %}
         </select>
-        <select id="status-filter" aria-label="Filter by status">
-          <option value="" data-i18n="all_statuses">All statuses</option>
-          <option value="ok" data-i18n="status_ok">ok</option>
-          <option value="stale" data-i18n="status_stale">stale</option>
-          <option value="error" data-i18n="status_error">error</option>
-          <option value="pending" data-i18n="status_pending">pending</option>
+        <select id="status-filter" aria-label="{{ t.all_statuses }}">
+          <option value="">{{ t.all_statuses }}</option>
+          <option value="ok">{{ t.status_ok }}</option>
+          <option value="stale">{{ t.status_stale }}</option>
+          <option value="error">{{ t.status_error }}</option>
+          <option value="pending">{{ t.status_pending }}</option>
         </select>
       </div>
 
       <div class="sub-builder" id="sub-builder">
-        <strong id="sub-selected-count">0 selected</strong>
+        <strong id="sub-selected-count"></strong>
         <span>RSS:</span>
         <code id="sub-rss-url"></code>
-        <button type="button" class="btn" id="copy-sub-rss" data-i18n="copy_rss">Copy RSS</button>
+        <button type="button" class="btn" id="copy-sub-rss">{{ t.copy_rss }}</button>
         <span>JSON:</span>
         <code id="sub-json-url"></code>
-        <button type="button" class="btn" id="copy-sub-json" data-i18n="copy_json">Copy JSON</button>
-        <button type="button" class="btn" id="clear-selection" data-i18n="clear">Clear</button>
+        <button type="button" class="btn" id="copy-sub-json">{{ t.copy_json }}</button>
+        <button type="button" class="btn" id="clear-selection">{{ t.clear }}</button>
       </div>
 
       <div class="table-wrap">
@@ -746,13 +753,13 @@
           <thead>
             <tr>
               <th style="width: 36px;"><input type="checkbox" id="select-all-visible" aria-label="Select all visible packages" /></th>
-              <th data-i18n="col_package">Package</th>
-              <th data-i18n="col_version">Version</th>
-              <th data-i18n="col_source">Source</th>
-              <th data-i18n="col_cat_tags">Category / Tags</th>
-              <th data-i18n="col_status">Status</th>
-              <th data-i18n="col_updated">Updated At</th>
-              <th data-i18n="col_endpoints">Endpoints</th>
+              <th>{{ t.col_package }}</th>
+              <th>{{ t.col_version }}</th>
+              <th>{{ t.col_source }}</th>
+              <th>{{ t.col_cat_tags }}</th>
+              <th>{{ t.col_status }}</th>
+              <th>{{ t.col_updated }}</th>
+              <th>{{ t.col_endpoints }}</th>
             </tr>
           </thead>
           <tbody>
@@ -788,7 +795,7 @@
               </td>
               <td><span class="pkg-id">{{ pkg.source }}</span></td>
               <td>
-                <a class="cat-pill" href="/feeds/category/{{ pkg.category | urlencode }}.xml" data-i18n-title="cat_feed_title" title="Category Atom feed">{{ pkg.category }}</a>
+                <a class="cat-pill" href="/feeds/category/{{ pkg.category | urlencode }}.xml" title="{{ t.cat_feed_title }}">{{ pkg.category }}</a>
                 {% if pkg.tags %}
                 <div class="tag-list">
                   {% for tag in pkg.tags %}
@@ -802,7 +809,7 @@
                   class="badge badge-{{ pkg.status }} js-status-badge"
                   data-status="{{ pkg.status }}"
                   {% if pkg.last_error %}title="{{ pkg.last_error }}"{% endif %}
-                >{{ pkg.status }}</span>
+                >{{ t["status_" ~ pkg.status] | default(pkg.status) }}</span>
               </td>
               <td>
                 <span class="timeline-time js-timestamp" data-ts="{{ pkg.updated_at or '' }}">
@@ -820,87 +827,85 @@
             {% endfor %}
           </tbody>
         </table>
-        <div class="empty-state" id="no-match-msg" style="display: none;" data-i18n="no_match">
-          No packages match the current filters.
+        <div class="empty-state" id="no-match-msg" style="display: none;">
+          {{ t.no_match }}
         </div>
         {% else %}
-        <div class="empty-state" data-i18n="empty_packages">
-          No packages tracked yet. Add packages to nvchecker.toml and run a check.
-        </div>
+        <div class="empty-state">{{ t.empty_packages }}</div>
         {% endif %}
       </div>
     </section>
 
     <footer class="footer">
-      <span data-i18n="footer_prefix">Powered by</span>
+      <span>{{ t.footer_prefix }}</span>
       <a href="https://github.com/CAB233/nvfeed" target="_blank" rel="noopener noreferrer">nvfeed</a>
-      <span data-i18n="footer_and">&amp;</span>
+      <span>{{ t.footer_and }}</span>
       <a href="https://github.com/lilydjwg/nvchecker" target="_blank" rel="noopener noreferrer">nvchecker</a>
-      <span data-i18n="footer_suffix"></span>
+      {% if t.footer_suffix %}<span>{{ t.footer_suffix }}</span>{% endif %}
     </footer>
   </div>
 
   <div id="docs-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="docs-modal-title" hidden>
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="docs-modal-title" data-i18n="docs_title">Usage &amp; API Reference</h2>
-        <button type="button" class="icon-btn" id="docs-close" title="Close" aria-label="Close">
+        <h2 id="docs-modal-title">{{ t.docs_title }}</h2>
+        <button type="button" class="icon-btn" id="docs-close" title="{{ t.docs_close_title }}" aria-label="{{ t.docs_close_title }}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 6 6 18M6 6l12 12"></path>
           </svg>
         </button>
       </div>
       <div class="modal-body">
-        <h3 data-i18n="docs_web_heading">Web Buttons</h3>
+        <h3>{{ t.docs_web_heading }}</h3>
         <ul class="docs-list">
-          <li><strong data-i18n="nav_json_all">JSON All</strong> — <span data-i18n="docs_btn_all">Open the full JSON map of all tracked packages.</span></li>
-          <li><strong data-i18n="nav_json_index">JSON Index</strong> — <span data-i18n="docs_btn_index">Open site metadata, package status stats, categories, and per-package endpoint URLs.</span></li>
-          <li><strong data-i18n="nav_atom">Atom Feed</strong> — <span data-i18n="docs_btn_atom">Subscribe to the latest 50 release events across all packages (Atom 1.0).</span></li>
-          <li><code>JSON</code> / <code>Badge</code> / <code>RSS</code> — <span data-i18n="docs_btn_row">Copy the single-package JSON, Shields.io badge, or Atom feed URL.</span></li>
-          <li><strong data-i18n="docs_btn_check_label">Row Checkboxes</strong> — <span data-i18n="docs_btn_check">Select multiple packages to generate combined JSON and Atom subscription URLs.</span></li>
+          <li><strong>{{ t.nav_json_all }}</strong> — {{ t.docs_btn_all }}</li>
+          <li><strong>{{ t.nav_json_index }}</strong> — {{ t.docs_btn_index }}</li>
+          <li><strong>{{ t.nav_atom }}</strong> — {{ t.docs_btn_atom }}</li>
+          <li><code>JSON</code> / <code>Badge</code> / <code>RSS</code> — {{ t.docs_btn_row }}</li>
+          <li><strong>{{ t.docs_btn_check_label }}</strong> — {{ t.docs_btn_check }}</li>
         </ul>
 
-        <h3 data-i18n="docs_api_heading">HTTP API</h3>
-        <p class="modal-note" data-i18n="docs_api_note">All endpoints are read-only GET/HEAD with CORS (*) and ETag / 304 support (Cache-Control: public, max-age=60).</p>
+        <h3>{{ t.docs_api_heading }}</h3>
+        <p class="modal-note">{{ t.docs_api_note }}</p>
         <table class="docs-table">
           <thead>
             <tr>
-              <th data-i18n="docs_col_endpoint">Endpoint</th>
-              <th data-i18n="docs_col_desc">Description</th>
+              <th>{{ t.docs_col_endpoint }}</th>
+              <th>{{ t.docs_col_desc }}</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td><code>/v1/pkg/{id}.json</code></td>
-              <td data-i18n="docs_api_pkg">Flat JSON for a single package (top-level version field).</td>
+              <td>{{ t.docs_api_pkg }}</td>
             </tr>
             <tr>
               <td><code>/v1/all.json</code></td>
-              <td data-i18n="docs_api_all">All packages keyed by ID.</td>
+              <td>{{ t.docs_api_all }}</td>
             </tr>
             <tr>
               <td><code>/v1/index.json</code></td>
-              <td data-i18n="docs_api_index">Site info, package status statistics, categories, and directory.</td>
+              <td>{{ t.docs_api_index }}</td>
             </tr>
             <tr>
               <td><code>/v1/sub.json</code></td>
-              <td data-i18n="docs_api_sub">Filtered JSON via ?ids=, ?category=, ?tag=, ?status=.</td>
+              <td>{{ t.docs_api_sub }}</td>
             </tr>
             <tr>
               <td><code>/v1/badges/{id}.json</code></td>
-              <td data-i18n="docs_api_badge">Shields.io endpoint badge JSON.</td>
+              <td>{{ t.docs_api_badge }}</td>
             </tr>
             <tr>
               <td><code>/feeds/atom.xml</code></td>
-              <td data-i18n="docs_api_atom">Atom 1.0 feed of the latest 50 release events.</td>
+              <td>{{ t.docs_api_atom }}</td>
             </tr>
             <tr>
               <td><code>/feeds/category/{cat}.xml</code></td>
-              <td data-i18n="docs_api_cat_feed">Atom 1.0 feed filtered by category.</td>
+              <td>{{ t.docs_api_cat_feed }}</td>
             </tr>
             <tr>
               <td><code>/feeds/sub.xml?ids=a,b</code></td>
-              <td data-i18n="docs_api_sub_feed">Atom 1.0 feed for selected package IDs.</td>
+              <td>{{ t.docs_api_sub_feed }}</td>
             </tr>
           </tbody>
         </table>
@@ -910,160 +915,28 @@
 
   <script>
     (function () {
-      const I18N = {
-        en: {
-          htmlLang: "en",
-          locale: "en-US",
-          themeToDark: "Switch to dark mode",
-          themeToLight: "Switch to light mode",
-          docsToggleTitle: "Usage & API Reference",
-          docsCloseTitle: "Close",
-          subtitle: "Software release tracker powered by nvchecker",
-          nav_json_all: "JSON All",
-          nav_json_index: "JSON Index",
-          nav_atom: "Atom Feed",
-          recent_title: "Recent Updates",
-          all_title: "All Packages",
-          col_package: "Package",
-          col_change: "Version",
-          col_version: "Version",
-          col_source: "Source",
-          col_category: "Category",
-          col_cat_tags: "Category / Tags",
-          col_status: "Status",
-          col_detected: "Detected At",
-          col_updated: "Updated At",
-          col_link: "Link",
-          col_endpoints: "Endpoints",
-          initial_tag: "(initial)",
-          release_link: "Release",
-          empty_recent: "No release events recorded yet.",
-          empty_packages: "No packages tracked yet. Add packages to nvchecker.toml and run a check.",
-          no_match: "No packages match the current filters.",
-          search_placeholder: "Search packages by name, id, source, or tag...",
-          all_categories: "All categories",
-          all_statuses: "All statuses",
-          status_ok: "ok",
-          status_stale: "stale",
-          status_error: "error",
-          status_pending: "pending",
-          copy_rss: "Copy RSS",
-          copy_json: "Copy JSON",
-          clear: "Clear",
-          copied: "Copied!",
-          copy_prompt: "Copy URL:",
-          cat_feed_title: "Category Atom feed",
-          docs_title: "Usage & API Reference",
-          docs_web_heading: "Web Buttons",
-          docs_btn_all: "Open the full JSON map of all tracked packages.",
-          docs_btn_index: "Open site metadata, package status stats, categories, and per-package endpoint URLs.",
-          docs_btn_atom: "Subscribe to the latest 50 release events across all packages (Atom 1.0).",
-          docs_btn_row: "Copy the single-package JSON, Shields.io badge, or Atom feed URL.",
-          docs_btn_check_label: "Row Checkboxes",
-          docs_btn_check: "Select multiple packages to generate combined JSON and Atom subscription URLs.",
-          docs_api_heading: "HTTP API",
-          docs_api_note: "All endpoints are read-only GET/HEAD with CORS (*) and ETag / 304 support (Cache-Control: public, max-age=60).",
-          docs_col_endpoint: "Endpoint",
-          docs_col_desc: "Description",
-          docs_api_pkg: "Flat JSON for a single package (top-level version field).",
-          docs_api_all: "All packages keyed by ID.",
-          docs_api_index: "Site info, package status statistics, categories, and directory.",
-          docs_api_sub: "Filtered JSON via ?ids=, ?category=, ?tag=, ?status=.",
-          docs_api_badge: "Shields.io endpoint badge JSON.",
-          docs_api_atom: "Atom 1.0 feed of the latest 50 release events.",
-          docs_api_cat_feed: "Atom 1.0 feed filtered by category.",
-          docs_api_sub_feed: "Atom 1.0 feed for selected package IDs.",
-          footer_prefix: "Powered by",
-          footer_and: "&",
-          footer_suffix: "",
-          pkgCount: function (n) { return n + " package" + (n === 1 ? "" : "s"); },
-          selectedCount: function (n) { return n + " selected"; }
-        },
-        zh: {
-          htmlLang: "zh-CN",
-          locale: "zh-CN",
-          themeToDark: "切换到深色模式",
-          themeToLight: "切换到浅色模式",
-          docsToggleTitle: "使用说明与 API 文档",
-          docsCloseTitle: "关闭",
-          subtitle: "基于 nvchecker 的软件版本追踪服务",
-          nav_json_all: "全部 JSON",
-          nav_json_index: "索引 JSON",
-          nav_atom: "Atom 订阅",
-          recent_title: "最近更新",
-          all_title: "全部软件包",
-          col_package: "软件包",
-          col_change: "版本变更",
-          col_version: "当前版本",
-          col_source: "来源",
-          col_category: "分类",
-          col_cat_tags: "分类 / 标签",
-          col_status: "状态",
-          col_detected: "检测时间",
-          col_updated: "更新时间",
-          col_link: "链接",
-          col_endpoints: "订阅接口",
-          initial_tag: "（初始）",
-          release_link: "发布页",
-          empty_recent: "暂无版本更新记录。",
-          empty_packages: "暂未追踪任何软件包，请在 nvchecker.toml 中添加并执行检查。",
-          no_match: "没有符合当前筛选条件的软件包。",
-          search_placeholder: "按名称、ID、来源或标签搜索...",
-          all_categories: "全部分类",
-          all_statuses: "全部状态",
-          status_ok: "正常",
-          status_stale: "陈旧",
-          status_error: "异常",
-          status_pending: "待检查",
-          copy_rss: "复制 RSS",
-          copy_json: "复制 JSON",
-          clear: "清空",
-          copied: "已复制",
-          copy_prompt: "复制链接：",
-          cat_feed_title: "分类 Atom 订阅",
-          docs_title: "使用说明与 API 文档",
-          docs_web_heading: "页面按钮说明",
-          docs_btn_all: "查看所有软件包的完整 JSON 字典。",
-          docs_btn_index: "查看站点信息、软件包状态统计、分类列表及各包接口地址。",
-          docs_btn_atom: "订阅全部软件包最近 50 条版本更新（Atom 1.0）。",
-          docs_btn_row: "一键复制单个软件包的 JSON、Shields.io 徽章或 Atom 订阅地址。",
-          docs_btn_check_label: "表格勾选框",
-          docs_btn_check: "多选软件包后自动生成组合 JSON 与 Atom 订阅链接。",
-          docs_api_heading: "HTTP API 文档",
-          docs_api_note: "所有接口均为只读 GET/HEAD，支持 CORS（*）与 ETag / 304 缓存验证（Cache-Control: public, max-age=60）。",
-          docs_col_endpoint: "路径",
-          docs_col_desc: "说明",
-          docs_api_pkg: "单个软件包的扁平化 JSON（顶层直接含 version 字段）。",
-          docs_api_all: "按包 ID 组织的全部软件包字典。",
-          docs_api_index: "站点信息、包状态统计（stats）、分类与包目录。",
-          docs_api_sub: "按 ?ids=、?category=、?tag=、?status= 条件筛选订阅。",
-          docs_api_badge: "Shields.io Endpoint 动态徽章数据。",
-          docs_api_atom: "全部软件包最近 50 条发布事件的 Atom 1.0 订阅源。",
-          docs_api_cat_feed: "按分类过滤的 Atom 1.0 订阅源。",
-          docs_api_sub_feed: "按指定多个包 ID 过滤的 Atom 1.0 订阅源。",
-          footer_prefix: "由",
-          footer_and: "与",
-          footer_suffix: "驱动",
-          pkgCount: function (n) { return "共 " + n + " 个软件包"; },
-          selectedCount: function (n) { return "已选 " + n + " 项"; }
-        }
-      };
-
-      const configuredBase = document.body.getAttribute("data-base-url") || "";
+      const body = document.body;
+      const configuredBase = body.dataset.baseUrl || "";
       const origin = (window.location && window.location.origin && window.location.origin !== "null")
         ? window.location.origin
         : configuredBase;
+      const lang = body.dataset.lang === "zh" ? "zh" : "en";
+      const locale = body.dataset.locale || (lang === "zh" ? "zh-CN" : "en-US");
+      const themeToDark = body.dataset.themeToDark || "Switch to dark mode";
+      const themeToLight = body.dataset.themeToLight || "Switch to light mode";
+      const copiedLabel = body.dataset.copied || "Copied!";
+      const copyPrompt = body.dataset.copyPrompt || "Copy URL:";
 
-      function detectSystemLang() {
-        const nav = (navigator.language || "").toLowerCase();
-        return nav.startsWith("zh") ? "zh" : "en";
+      function formatPkgCount(n) {
+        if (lang === "zh") return "共 " + n + " 个软件包";
+        return n + " package" + (n === 1 ? "" : "s");
       }
 
-      const currentLang = detectSystemLang();
-      let visibleCount = document.querySelectorAll(".pkg-row").length;
-      let selectedCount = 0;
+      function formatSelectedCount(n) {
+        if (lang === "zh") return "已选 " + n + " 项";
+        return n + " selected";
+      }
 
-      const atomLink = document.getElementById("atom-link");
       const docsToggle = document.getElementById("docs-toggle");
       const docsModal = document.getElementById("docs-modal");
       const docsClose = document.getElementById("docs-close");
@@ -1084,11 +957,6 @@
       const copySubJson = document.getElementById("copy-sub-json");
       const clearSelection = document.getElementById("clear-selection");
 
-      function t(key) {
-        const dict = I18N[currentLang] || I18N.en;
-        return dict[key] !== undefined ? dict[key] : I18N.en[key];
-      }
-
       function getCurrentTheme() {
         if (document.documentElement.dataset.theme === "dark") return "dark";
         if (document.documentElement.dataset.theme === "light") return "light";
@@ -1097,14 +965,12 @@
 
       function updateThemeButton() {
         if (!themeToggle) return;
-        const isDark = getCurrentTheme() === "dark";
-        const label = isDark ? t("themeToLight") : t("themeToDark");
+        const label = getCurrentTheme() === "dark" ? themeToLight : themeToDark;
         themeToggle.setAttribute("title", label);
         themeToggle.setAttribute("aria-label", label);
       }
 
       function formatTimestamps() {
-        const locale = t("locale");
         document.querySelectorAll(".js-timestamp").forEach(function (el) {
           const ts = el.getAttribute("data-ts");
           if (!ts) return;
@@ -1113,63 +979,6 @@
           el.textContent = date.toLocaleString(locale);
           el.setAttribute("title", ts);
         });
-      }
-
-      function applyLanguage() {
-        const dict = I18N[currentLang];
-        document.documentElement.lang = dict.htmlLang;
-
-        document.querySelectorAll("[data-i18n]").forEach(function (el) {
-          const key = el.getAttribute("data-i18n");
-          if (key && dict[key] !== undefined) {
-            el.textContent = dict[key];
-          }
-        });
-
-        document.querySelectorAll("[data-i18n-placeholder]").forEach(function (el) {
-          const key = el.getAttribute("data-i18n-placeholder");
-          if (key && dict[key] !== undefined) {
-            el.setAttribute("placeholder", dict[key]);
-          }
-        });
-
-        document.querySelectorAll("[data-i18n-title]").forEach(function (el) {
-          const key = el.getAttribute("data-i18n-title");
-          if (key && dict[key] !== undefined) {
-            el.setAttribute("title", dict[key]);
-          }
-        });
-
-        document.querySelectorAll(".js-status-badge").forEach(function (el) {
-          const st = el.getAttribute("data-status");
-          const key = "status_" + st;
-          if (st && dict[key] !== undefined) {
-            el.textContent = dict[key];
-          }
-        });
-
-        if (atomLink) {
-          atomLink.setAttribute("title", dict.nav_atom);
-          atomLink.setAttribute("aria-label", dict.nav_atom);
-        }
-        if (docsToggle) {
-          docsToggle.setAttribute("title", dict.docsToggleTitle);
-          docsToggle.setAttribute("aria-label", dict.docsToggleTitle);
-        }
-        if (docsClose) {
-          docsClose.setAttribute("title", dict.docsCloseTitle);
-          docsClose.setAttribute("aria-label", dict.docsCloseTitle);
-        }
-
-        if (visibleCountEl) {
-          visibleCountEl.textContent = dict.pkgCount(visibleCount);
-        }
-        if (subCountEl) {
-          subCountEl.textContent = dict.selectedCount(selectedCount);
-        }
-
-        updateThemeButton();
-        formatTimestamps();
       }
 
       function openDocsModal() {
@@ -1209,8 +1018,8 @@
       }
 
       async function copyText(text, btn) {
-        const key = btn.getAttribute("data-i18n");
-        const original = btn.textContent;
+        const original = btn.dataset.originalLabel || btn.textContent;
+        btn.dataset.originalLabel = original;
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
             await navigator.clipboard.writeText(text);
@@ -1224,14 +1033,14 @@
             document.execCommand("copy");
             document.body.removeChild(ta);
           }
-          btn.textContent = t("copied");
+          btn.textContent = copiedLabel;
           btn.classList.add("copied");
           setTimeout(function () {
-            btn.textContent = key ? t(key) : original;
+            btn.textContent = original;
             btn.classList.remove("copied");
           }, 1400);
         } catch (_err) {
-          window.prompt(t("copy_prompt"), text);
+          window.prompt(copyPrompt, text);
         }
       }
 
@@ -1250,9 +1059,8 @@
           if (show) visible += 1;
         });
 
-        visibleCount = visible;
         if (visibleCountEl) {
-          visibleCountEl.textContent = I18N[currentLang].pkgCount(visible);
+          visibleCountEl.textContent = formatPkgCount(visible);
         }
         if (noMatchEl) {
           noMatchEl.style.display = (rows.length > 0 && visible === 0) ? "block" : "none";
@@ -1272,7 +1080,6 @@
 
       function updateSubBuilder() {
         const selected = checkboxes.filter(function (cb) { return cb.checked; }).map(function (cb) { return cb.value; });
-        selectedCount = selected.length;
         if (!subBuilder) return;
         if (selected.length === 0) {
           subBuilder.classList.remove("active");
@@ -1281,7 +1088,7 @@
         const joined = encodeURIComponent(selected.join(",")).replace(/%2C/g, ",");
         const rssUrl = origin + "/feeds/sub.xml?ids=" + joined;
         const jsonUrl = origin + "/v1/sub.json?ids=" + joined;
-        subCountEl.textContent = I18N[currentLang].selectedCount(selected.length);
+        subCountEl.textContent = formatSelectedCount(selected.length);
         subRssCode.textContent = rssUrl;
         subJsonCode.textContent = jsonUrl;
         subBuilder.classList.add("active");
@@ -1321,7 +1128,8 @@
         });
       }
 
-      applyLanguage();
+      updateThemeButton();
+      formatTimestamps();
     })();
   </script>
 </body>
