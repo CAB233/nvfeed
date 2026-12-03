@@ -261,7 +261,9 @@ async def test_missing_command_returns_error_results(tmp_path: Path) -> None:
         assert "not found" in (results[pkg_id].error or "").lower()
 
 
-async def test_real_nvchecker_cmd_source_offline(tmp_path: Path) -> None:
+async def test_real_nvchecker_cmd_source_offline(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     has_nvchecker = (
         shutil.which("nvchecker") is not None
         or (Path(sys.executable).parent / "nvchecker").is_file()
@@ -289,7 +291,8 @@ async def test_real_nvchecker_cmd_source_offline(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     cfg = load_nvchecker_config(cfg_path)
-    results = await run_nvchecker(cfg, ["local_ok", "local_fail"], command="nvchecker")
+    with caplog.at_level("INFO", logger="nvfeed.runner"):
+        results = await run_nvchecker(cfg, ["local_ok", "local_fail"], command="nvchecker")
 
     assert results["local_ok"].ok is True
     assert results["local_ok"].version == "1.2.3"
@@ -297,3 +300,7 @@ async def test_real_nvchecker_cmd_source_offline(tmp_path: Path) -> None:
     assert results["local_fail"].ok is False
     assert results["local_fail"].error is not None
     assert "boom" in results["local_fail"].error
+
+    assert any("Running nvchecker for 2 package(s)" in r.message for r in caplog.records)
+    assert any("nvchecker failed for 'local_fail'" in r.message and "boom" in r.message for r in caplog.records)
+    assert any("1 ok, 1 failed" in r.message for r in caplog.records)

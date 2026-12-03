@@ -143,6 +143,12 @@ class FeedScheduler:
                 )
 
                 if event is not None:
+                    logger.info(
+                        "Release detected for '%s': %s -> %s",
+                        pkg_id,
+                        event.old_version or "<none>",
+                        event.new_version,
+                    )
                     for group in pkg_cfg.notify_groups:
                         await self.db.enqueue_notification(
                             event_id=event.id,
@@ -152,6 +158,12 @@ class FeedScheduler:
                         )
 
                 if health_alert:
+                    logger.error(
+                        "Health alert triggered for '%s' (consecutive failures reached %d): %s",
+                        pkg_id,
+                        self.settings.defaults.failure_alert_threshold,
+                        result.error,
+                    )
                     await self.db.enqueue_notification(
                         event_id=None,
                         pkg_id=pkg_id,

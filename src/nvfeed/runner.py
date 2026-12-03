@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 from pathlib import Path
 import shutil
@@ -13,6 +14,8 @@ from typing import Any
 
 from nvfeed.models import CheckResult
 from nvfeed.nvconfig import NvcheckerConfig, write_subset_nvchecker_config
+
+logger = logging.getLogger(__name__)
 
 _LOG_META_KEYS = frozenset(
     {
@@ -142,6 +145,12 @@ def _is_error_event(obj: dict[str, Any]) -> bool:
     return False
 
 
+def _summarize_ids(pkg_ids: list[str], limit: int = 10) -> str:
+    if len(pkg_ids) <= limit:
+        return ", ".join(pkg_ids)
+    return f"{', '.join(pkg_ids[:limit])} (+{len(pkg_ids) - limit} more)"
+
+
 def _parse_log_streams(
     stdout_text: str,
     stderr_text: str,
@@ -241,6 +250,11 @@ async def run_nvchecker(
 
         resolved_cmd = _resolve_command(command)
         cmd = [resolved_cmd, "-c", str(temp_cfg), "--logger", "json"]
+        logger.info(
+            "Running nvchecker for %d package(s): %s",
+            len(valid_ids),
+            _summarize_ids(valid_ids),
+        )
         try:
             proc = await asyncio.create_subprocess_exec(
                 *cmd,
@@ -249,6 +263,7 @@ async def run_nvchecker(
             )
         except FileNotFoundError:
             err_msg = f"nvchecker command not found: {command}"
+            logger.error("%s", err_msg)
             return {
                 pkg_id: CheckResult(
                     pkg_id=pkg_id,
@@ -264,6 +279,7 @@ async def run_nvchecker(
             }
         except OSError as exc:
             err_msg = f"Failed to execute nvchecker: {exc}"
+            logger.error("%s", err_msg)
             return {
                 pkg_id: CheckResult(
                     pkg_id=pkg_id,
@@ -286,6 +302,7 @@ async def run_nvchecker(
             )
         except asyncio.TimeoutError:
             timed_out = True
+            logger.error("nvchecker timed out after %.1fs", timeout)
             try:
                 proc.kill()
             except ProcessLookupError:
@@ -301,12 +318,21 @@ async def run_nvchecker(
         stdout_text = stdout_bytes.decode("utf-8", errors="replace")
         stderr_text = stderr_bytes.decode("utf-8", errors="replace")
 
+        if logger.isEnabledFor(logging.DEBUG):
+            for stream_name, text in (("stdout", stdout_text), ("stderr", stderr_text)):
+                for raw_line in text.splitlines():
+                    if raw_line.strip():
+                        logger.debug("nvchecker %s: %s", stream_name, raw_line)
+
         newver_outcomes = _parse_newver_file(newver_path, valid_id_set)
         log_successes, log_errors, non_json_stderr = _parse_log_streams(
             stdout_text,
             stderr_text,
             valid_id_set,
         )
+
+        for line in non_json_stderr:
+            logger.warning("nvchecker stderr: %s", line)
 
     checked_at = datetime.now(timezone.utc)
     parsed_any = bool(newver_outcomes or log_successes or log_errors)
@@ -387,5 +413,17 @@ async def run_nvchecker(
             error=error_msg,
             checked_at=checked_at,
         )
+
+    ok_count = sum(1 for res in results.values() if res.ok)
+    fail_count = len(results) - ok_count
+    for pkg_id, res in results.items():
+        if not res.ok:
+            logger.warning("nvchecker failed for '%s': %s", pkg_id, res.error)
+    logger.info(
+        "nvchecker finished (exit=%s): %d ok, %d failed",
+        proc.returncode,
+        ok_count,
+        fail_count,
+    )
 
     return results
