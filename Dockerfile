@@ -31,7 +31,6 @@ RUN apk add --no-cache \
         ca-certificates \
         git \
         curl \
-        jq \
     && mkdir -p /app/config /app/data
 
 WORKDIR /app

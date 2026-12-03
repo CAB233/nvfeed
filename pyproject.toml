@@ -12,7 +12,7 @@ dependencies = [
     "uvicorn",
     "aiosqlite",
     "pydantic>=2.0",
-    "nvchecker[pypi]",
+    "nvchecker[pypi,jq]",
     "apprise",
     "jinja2",
     "tomli-w",

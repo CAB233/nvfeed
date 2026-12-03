@@ -31,7 +31,7 @@ uv run nvfeed serve -c nvfeed.toml
 
 ### 容器
 
-镜像基于 Alpine 构建，预装 `git`、`curl`、`jq`、`py3-curl` 与 `nvchecker[pypi]`
+镜像基于 Alpine 构建，预装 `git`、`curl`、`py3-curl` 与 `nvchecker[pypi,jq]`
 
 ```yaml
 services:
