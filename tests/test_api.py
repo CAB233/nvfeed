@@ -156,13 +156,15 @@ async def api_env(tmp_path: Path):
 
 
 @pytest.mark.asyncio
-async def test_health_and_cors(api_env) -> None:
+async def test_index_stats_and_cors(api_env) -> None:
     _app, client = api_env
 
-    resp = await client.get("/health")
+    missing_health = await client.get("/health")
+    assert missing_health.status_code == 404
+
+    resp = await client.get("/v1/index.json")
     assert resp.status_code == 200
     data = resp.json()
-    assert data["status"] == "ok"
     assert data["stats"]["total"] == 4
     assert data["stats"]["ok"] == 1
     assert data["stats"]["stale"] == 1
@@ -193,13 +195,13 @@ async def test_strictly_readonly_rejects_mutations(api_env) -> None:
 
     paths = [
         "/",
+        "/favicon.ico",
         "/v1/all.json",
         "/v1/index.json",
         "/v1/pkg/vscode.json",
         "/v1/sub.json",
         "/v1/badges/vscode.json",
-        "/feeds/all.xml",
-        "/health",
+        "/feeds/atom.xml",
     ]
     for path in paths:
         head_resp = await client.head(path)
@@ -213,7 +215,31 @@ async def test_strictly_readonly_rejects_mutations(api_env) -> None:
 
 @pytest.mark.asyncio
 async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
-    _app, client = api_env
+    app, client = api_env
+
+    # Add a 4th release event so we can verify recent updates table caps at 3 rows.
+    await app.state.db.record_check_result(
+        CheckResult(
+            pkg_id="neovim",
+            ok=True,
+            version="0.11.0",
+            raw_version="v0.11.0",
+            url="https://github.com/neovim/neovim/releases/tag/v0.11.0",
+            checked_at=datetime(2026, 12, 1, 14, 0, 0, tzinfo=timezone.utc),
+        ),
+        MergedPackageConfig(
+            id="neovim",
+            name="Neovim",
+            source="github",
+            category="dev",
+            homepage=None,
+            tags=["editor"],
+            interval_seconds=3600,
+            notify_groups=[],
+        ),
+        notify_on_init=False,
+        failure_alert_threshold=3,
+    )
 
     resp = await client.get("/")
     assert resp.status_code == 200
@@ -225,7 +251,38 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert "1.96.2" in html
     assert "/v1/all.json" in html
     assert "/v1/index.json" in html
-    assert "/feeds/all.xml" in html
+    assert "/feeds/atom.xml" in html
+    assert "/feeds/all.xml" not in html
+    assert 'href="/health"' not in html
+
+    # Layout: no Read-Only badge, no overview stats grid, no lang toggle, no duplicate Atom button
+    assert "Read-Only" not in html
+    assert "stats-grid" not in html
+    assert 'id="status-filter"' in html
+    assert "js-status-badge" in html
+    assert 'id="lang-toggle"' not in html
+    assert "subscribe_atom" not in html
+    assert html.index('id="recent-releases"') < html.index('id="all-packages"')
+    assert html.count('class="recent-row"') == 3
+
+    # Icon-only controls grouped together on the right (RSS + Docs + Theme), modal, favicon, i18n, sticky footer
+    assert 'id="atom-link"' in html
+    assert 'id="docs-toggle"' in html
+    assert 'id="docs-modal"' in html
+    assert html.index('class="quick-links"') < html.index('class="controls"')
+    assert html.index('class="controls"') < html.index('id="atom-link"') < html.index('id="docs-toggle"') < html.index('id="theme-toggle"')
+    assert 'rel="icon"' in html
+    assert "Powered by" in html
+    assert "https://github.com/CAB233/nvfeed" in html
+    assert "nvchecker" in html
+    assert "驱动" in html
+    assert "margin-top: auto;" in html
+    assert "最近更新" in html
+
+    fav_resp = await client.get("/favicon.ico")
+    assert fav_resp.status_code == 200
+    assert "image/svg+xml" in fav_resp.headers["content-type"]
+    assert "<svg" in fav_resp.text
 
     # Strictly read-only & zero external CDN dependencies
     lowered = html.lower()
@@ -373,7 +430,7 @@ async def test_atom_feeds_endpoints(api_env) -> None:
     title_tag = f"{{{ATOM_NS}}}title"
     updated_tag = f"{{{ATOM_NS}}}updated"
 
-    r_all = await client.get("/feeds/all.xml")
+    r_all = await client.get("/feeds/atom.xml")
     assert r_all.status_code == 200
     assert r_all.headers["content-type"] == "application/atom+xml; charset=utf-8"
     root_all = ET.fromstring(r_all.text)

@@ -32,10 +32,10 @@ RUN apk add --no-cache \
         git \
         curl \
         jq \
-    && mkdir -p /app/configs /app/data
+    && mkdir -p /app/config /app/data
 
 WORKDIR /app
 
 EXPOSE 8000
 
-CMD ["nvfeed", "serve", "-c", "/app/configs/nvfeed.toml"]
+CMD ["nvfeed", "serve", "-c", "/app/config/nvfeed.toml"]

@@ -66,7 +66,7 @@ class ServerSettings(BaseModel):
 class NvcheckerSettings(BaseModel):
     """nvchecker invocation and hot-reload settings."""
 
-    config_path: Path = Path("./configs/nvchecker.toml")
+    config_path: Path = Path("./config/nvchecker.toml")
     auto_reload: bool = True
     reload_interval: str = "30s"
     command: str = "nvchecker"

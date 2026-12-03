@@ -63,7 +63,7 @@ class TestLoadSettings:
         monkeypatch.delenv("APPRISE_DEFAULT_URL", raising=False)
         monkeypatch.setenv("APPRISE_HEALTH_URL", "tgram://token/chat")
 
-        example_path = REPO_ROOT / "configs" / "nvfeed.toml.example"
+        example_path = REPO_ROOT / "config" / "nvfeed.toml.example"
         settings = load_settings(example_path)
 
         assert settings.config_path == example_path
@@ -117,7 +117,7 @@ interval = "bad-interval"
 
 class TestNvcheckerConfig:
     def test_example_nvchecker_toml_is_pure_native(self) -> None:
-        example_path = REPO_ROOT / "configs" / "nvchecker.toml.example"
+        example_path = REPO_ROOT / "config" / "nvchecker.toml.example"
         nv_cfg = load_nvchecker_config(example_path)
 
         assert set(nv_cfg.entries) == {"vscode", "neovim", "caddy", "uv"}

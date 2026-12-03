@@ -6,14 +6,14 @@
 
 
 ```bash
-cp configs/nvchecker.toml.example configs/nvchecker.toml
-cp configs/keyfile.toml.example configs/keyfile.toml
-cp configs/nvfeed.toml.example configs/nvfeed.toml
+cp config/nvchecker.toml.example config/nvchecker.toml
+cp config/keyfile.toml.example config/keyfile.toml
+cp config/nvfeed.toml.example config/nvfeed.toml
 cp .env.example .env
 ```
 
-- 将 `configs/nvfeed.toml` 中的 `nvchecker.config_path` 指向 `./configs/nvchecker.toml`（示例默认指向 `.example`）。
-- 令牌写在 `configs/keyfile.toml`；通知渠道写在 `.env`，并在 `configs/nvfeed.toml` 中通过 `${ENV_VAR}` 引用（空值自动忽略）。
+- 将 `config/nvfeed.toml` 中的 `nvchecker.config_path` 指向 `./config/nvchecker.toml`（示例默认指向 `.example`）。
+- 令牌写在 `config/keyfile.toml`；通知渠道写在 `.env`，并在 `config/nvfeed.toml` 中通过 `${ENV_VAR}` 引用（空值自动忽略）。
 - `[notify.groups]` 中 `default` 用于版本更新，`health` 用于连续失败告警；`[notify.options].aggregate = true` 可将同组同轮多个更新合并为一条摘要；单个包可在 `[packages.<id>]` 中设 `notify = []` 静音或指定其他分组。
 
 ## 运行
@@ -24,9 +24,9 @@ cp .env.example .env
 
 ```bash
 uv sync
-uv run nvfeed validate -c configs/nvfeed.toml
-uv run nvfeed check -c configs/nvfeed.toml --all
-uv run nvfeed serve -c configs/nvfeed.toml
+uv run nvfeed validate -c nvfeed.toml
+uv run nvfeed check -c nvfeed.toml --all
+uv run nvfeed serve -c nvfeed.toml
 ```
 
 ### 容器
@@ -40,7 +40,7 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./configs:/app/configs:ro
+      - ./config:/app/config:ro
       - ./data:/app/data
     env_file:
       - .env
@@ -51,9 +51,9 @@ services:
 
 | 命令 | 说明 |
 | --- | --- |
-| `nvfeed serve [-c configs/nvfeed.toml] [--host ...] [--port ...]` | 启动只读 Web/API 与后台调度器 |
-| `nvfeed check [-c configs/nvfeed.toml] [pkg_ids...] [--all]` | 执行单轮检查（默认仅检查到期包，可指定 ID 或 `--all`） |
-| `nvfeed validate [-c configs/nvfeed.toml]` | 校验配置文件并提示孤立的 `[packages.<id>]` 覆盖项 |
+| `nvfeed serve -c nvfeed.toml [--host ...] [--port ...]` | 启动只读 Web/API 与后台调度器 |
+| `nvfeed check -c nvfeed.toml [pkg_ids...] [--all]` | 执行单轮检查（默认仅检查到期包，可指定 ID 或 `--all`） |
+| `nvfeed validate -c nvfeed.toml` | 校验配置文件并提示孤立的 `[packages.<id>]` 覆盖项 |
 
 ## HTTP API 与订阅
 
@@ -67,10 +67,9 @@ services:
 | `/v1/index.json` | JSON | 站点信息、状态统计与分类/包索引 |
 | `/v1/sub.json` | JSON | 条件订阅，支持 `ids=a,b`、`category=`、`tag=`、`status=` |
 | `/v1/badges/{pkg_id}.json` | JSON | [Shields.io Endpoint](https://shields.io/badges/endpoint-badge) 徽章数据 |
-| `/feeds/all.xml` | Atom 1.0 | 最近 50 条发布事件 |
+| `/feeds/atom.xml` | Atom 1.0 | 全部包最近 50 条发布事件 |
 | `/feeds/category/{category}.xml` | Atom 1.0 | 按分类过滤的 Atom 订阅 |
 | `/feeds/sub.xml?ids=a,b` | Atom 1.0 | 按指定包过滤的 Atom 订阅 |
-| `/health` | JSON | 服务健康状态与包统计（`ok` / `stale` / `error` / `pending`） |
 
 ```bash
 curl -s http://localhost:8000/v1/pkg/vscode.json | jq -r '.version'

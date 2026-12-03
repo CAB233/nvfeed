@@ -399,12 +399,19 @@ def test_cli_validate_and_check_and_create_serve_app(
     app, settings = create_serve_app(feed_path)
     assert app.title == settings.server.site_title
     with TestClient(app) as client:
-        resp = client.get("/health")
+        resp = client.get("/v1/index.json")
         assert resp.status_code == 200
-        assert resp.json()["status"] == "ok"
+        assert resp.json()["stats"]["total"] == 2
 
     # Validate invalid nvchecker.toml exits non-zero
     nv_path.write_text("not = [valid toml", encoding="utf-8")
     with pytest.raises(SystemExit) as exc_info:
         cli(["validate", "-c", str(feed_path)])
     assert exc_info.value.code != 0
+
+    # Missing -c/--config exits with error for every subcommand
+    for subcmd in ("serve", "check", "validate"):
+        with pytest.raises(SystemExit) as missing_cfg_exc:
+            cli([subcmd])
+        assert missing_cfg_exc.value.code == 2
+        assert "-c/--config" in capsys.readouterr().err

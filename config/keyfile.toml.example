@@ -1,4 +1,4 @@
-# Native nvchecker keyfile for API tokens (keep configs/keyfile.toml out of git).
+# Native nvchecker keyfile for API tokens (keep config/keyfile.toml out of git).
 
 [keys]
 # GitHub personal access token to raise rate limits (optional)

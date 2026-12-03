@@ -18,13 +18,13 @@ def test_render_atom_feed_empty_is_deterministic() -> None:
 
     xml1 = render_atom_feed(
         title="nvfeed - All Releases",
-        feed_url="http://localhost:8000/feeds/all.xml",
+        feed_url="http://localhost:8000/feeds/atom.xml",
         site_url="http://localhost:8000",
         events=[],
     )
     xml2 = render_atom_feed(
         title="nvfeed - All Releases",
-        feed_url="http://localhost:8000/feeds/all.xml",
+        feed_url="http://localhost:8000/feeds/atom.xml",
         site_url="http://localhost:8000",
         events=[],
     )
@@ -34,7 +34,7 @@ def test_render_atom_feed_empty_is_deterministic() -> None:
 
     root = ET.fromstring(xml1)
     assert root.tag == _tag("feed")
-    assert root.findtext(_tag("id")) == "http://localhost:8000/feeds/all.xml"
+    assert root.findtext(_tag("id")) == "http://localhost:8000/feeds/atom.xml"
     assert root.findtext(_tag("title")) == "nvfeed - All Releases"
     assert root.findtext(_tag("updated")) == "1970-01-01T00:00:00Z"
     assert root.findall(_tag("entry")) == []
@@ -67,7 +67,7 @@ def test_render_atom_feed_with_events_and_timezones() -> None:
 
     xml_str = render_atom_feed(
         title="nvfeed - Releases",
-        feed_url="http://localhost:8000/feeds/all.xml",
+        feed_url="http://localhost:8000/feeds/atom.xml",
         site_url="http://localhost:8000",
         events=events,
     )
@@ -119,13 +119,13 @@ def test_render_atom_feed_escapes_xml_characters() -> None:
 
     xml_str = render_atom_feed(
         title="Feed <Test> & Co",
-        feed_url="/feeds/all.xml",
+        feed_url="/feeds/atom.xml",
         site_url="https://nv.example.com/",
         events=events,
     )
     root = ET.fromstring(xml_str)
     assert root.findtext(_tag("title")) == "Feed <Test> & Co"
-    assert root.findtext(_tag("id")) == "tag:nvfeed,2026:feed:feeds/all.xml"
+    assert root.findtext(_tag("id")) == "tag:nvfeed,2026:feed:feeds/atom.xml"
     entry = root.find(_tag("entry"))
     assert entry is not None
     assert entry.findtext(_tag("title")) == "Tool <Alpha> & Beta 2.0+rc1"

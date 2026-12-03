@@ -32,6 +32,17 @@ BADGE_COLORS: dict[str, str] = {
     "pending": "lightgrey",
 }
 
+FAVICON_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    '<rect width="64" height="64" rx="14" fill="#0969da"/>'
+    '<circle cx="19" cy="45" r="5" fill="#ffffff"/>'
+    '<path d="M15 30a19 19 0 0 1 19 19" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>'
+    '<path d="M15 17a32 32 0 0 1 32 32" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>'
+    '<path d="M39 17h10v10" fill="none" stroke="#79c0ff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>'
+    '<path d="M49 17 37 29" fill="none" stroke="#79c0ff" stroke-width="4.5" stroke-linecap="round"/>'
+    "</svg>"
+)
+
 
 def _dt_iso(value: datetime | str | None) -> str | None:
     if value is None:
@@ -203,6 +214,15 @@ def create_app(
         autoescape=jinja2.select_autoescape(["html", "xml"]),
     )
 
+    @app.api_route("/favicon.ico", methods=["GET", "HEAD"])
+    async def favicon() -> Response:
+        return Response(
+            content=FAVICON_SVG.encode("utf-8"),
+            status_code=200,
+            media_type="image/svg+xml",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
     @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
     async def dashboard(request: Request) -> HTMLResponse:
         current_db: Database = request.app.state.db
@@ -210,8 +230,7 @@ def create_app(
 
         packages = await current_db.list_packages()
         categories = await current_db.list_categories()
-        events = await current_db.list_release_events(limit=30)
-        stats = _normalize_stats(await current_db.get_stats())
+        events = await current_db.list_release_events(limit=3)
 
         pkg_views = [
             {
@@ -249,10 +268,10 @@ def create_app(
         rendered = template.render(
             site_title=current_settings.server.site_title,
             base_url=current_settings.server.base_url.rstrip("/"),
+            app_version=getattr(nvfeed, "__version__", "0.1.0"),
             packages=pkg_views,
             categories=categories,
             events=event_views,
-            stats=stats,
         )
         return HTMLResponse(content=rendered)
 
@@ -345,15 +364,15 @@ def create_app(
         }
         return _json_response(request, payload)
 
-    @app.api_route("/feeds/all.xml", methods=["GET", "HEAD"])
-    async def get_all_feed(request: Request) -> Response:
+    @app.api_route("/feeds/atom.xml", methods=["GET", "HEAD"])
+    async def get_atom_feed(request: Request) -> Response:
         current_db: Database = request.app.state.db
         current_settings: AppSettings = request.app.state.settings
         events = await current_db.list_release_events(limit=50)
         base = current_settings.server.base_url.rstrip("/")
         xml_text = render_atom_feed(
             title=f"{current_settings.server.site_title} - All Releases",
-            feed_url=f"{base}/feeds/all.xml",
+            feed_url=f"{base}/feeds/atom.xml",
             site_url=base or "/",
             events=events,
         )
@@ -392,11 +411,5 @@ def create_app(
             events=events,
         )
         return _atom_response(request, xml_text)
-
-    @app.api_route("/health", methods=["GET", "HEAD"])
-    async def get_health(request: Request) -> Response:
-        current_db: Database = request.app.state.db
-        stats = _normalize_stats(await current_db.get_stats())
-        return _json_response(request, {"status": "ok", "stats": stats})
 
     return app

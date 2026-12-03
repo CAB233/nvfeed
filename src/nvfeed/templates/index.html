@@ -4,13 +4,25 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{ site_title }}</title>
-  <link rel="alternate" type="application/atom+xml" title="{{ site_title }} - All Releases" href="/feeds/all.xml" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230969da'/%3E%3Ccircle cx='19' cy='45' r='5' fill='%23fff'/%3E%3Cpath d='M15 30a19 19 0 0 1 19 19' fill='none' stroke='%23fff' stroke-width='5.5' stroke-linecap='round'/%3E%3Cpath d='M15 17a32 32 0 0 1 32 32' fill='none' stroke='%23fff' stroke-width='5.5' stroke-linecap='round'/%3E%3Cpath d='M39 17h10v10M49 17 37 29' fill='none' stroke='%2379c0ff' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="alternate" type="application/atom+xml" title="{{ site_title }} - All Releases" href="/feeds/atom.xml" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("nvfeed-theme");
+        var dark = saved ? saved === "dark" : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch (_e) {}
+    })();
+  </script>
   <style>
     :root {
+      color-scheme: light;
       --bg: #f6f8fa;
       --surface: #ffffff;
-      --surface-alt: #f0f3f7;
+      --surface-alt: #f3f6f9;
       --border: #d8dee4;
+      --border-subtle: #e8edf2;
       --text: #1f2328;
       --text-muted: #59636e;
       --accent: #0969da;
@@ -23,16 +35,40 @@
       --error-text: #a40e26;
       --pending-bg: #eaeef2;
       --pending-text: #57606a;
-      --radius: 10px;
-      --shadow: 0 1px 3px rgba(31, 35, 40, 0.06);
+      --radius: 12px;
+      --shadow: 0 1px 2px rgba(31, 35, 40, 0.05), 0 4px 12px rgba(31, 35, 40, 0.03);
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-alt: #1c222b;
+      --border: #30363d;
+      --border-subtle: #242a32;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-soft: rgba(56, 139, 253, 0.16);
+      --ok-bg: rgba(46, 160, 67, 0.2);
+      --ok-text: #56d364;
+      --stale-bg: rgba(187, 128, 9, 0.22);
+      --stale-text: #e3b341;
+      --error-bg: rgba(248, 81, 73, 0.2);
+      --error-text: #ff7b72;
+      --pending-bg: rgba(110, 118, 129, 0.22);
+      --pending-text: #9ea7b3;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 16px rgba(0, 0, 0, 0.22);
     }
 
     @media (prefers-color-scheme: dark) {
-      :root {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
         --bg: #0d1117;
         --surface: #161b22;
-        --surface-alt: #1f2630;
+        --surface-alt: #1c222b;
         --border: #30363d;
+        --border-subtle: #242a32;
         --text: #e6edf3;
         --text-muted: #8b949e;
         --accent: #58a6ff;
@@ -45,26 +81,36 @@
         --error-text: #ff7b72;
         --pending-bg: rgba(110, 118, 129, 0.22);
         --pending-text: #9ea7b3;
-        --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+        --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 16px rgba(0, 0, 0, 0.22);
       }
     }
 
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
 
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
 
     .container {
-      max-width: 1200px;
+      width: 100%;
+      max-width: 1180px;
       margin: 0 auto;
-      padding: 24px 16px 48px;
+      padding: 28px 16px 24px;
+      flex: 1 0 auto;
+      display: flex;
+      flex-direction: column;
     }
 
     .header {
@@ -74,34 +120,43 @@
       align-items: center;
       gap: 16px;
       margin-bottom: 24px;
-      padding-bottom: 16px;
+      padding-bottom: 18px;
       border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      box-shadow: var(--shadow);
     }
 
     .brand h1 {
       margin: 0;
-      font-size: 1.65rem;
+      font-size: 1.55rem;
+      font-weight: 700;
       letter-spacing: -0.02em;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .readonly-pill {
-      font-size: 0.72rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: var(--accent-soft);
-      color: var(--accent);
+      line-height: 1.2;
     }
 
     .brand p {
-      margin: 4px 0 0;
-      font-size: 0.9rem;
+      margin: 3px 0 0;
+      font-size: 0.88rem;
       color: var(--text-muted);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
 
     .quick-links {
@@ -110,65 +165,57 @@
       gap: 8px;
     }
 
-    .chip-link {
+    .controls {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 12px;
+      padding-left: 8px;
+      margin-left: 2px;
+      border-left: 1px solid var(--border);
+    }
+
+    .chip-link,
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
       border-radius: 8px;
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--text);
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 500;
       box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
     }
 
-    .chip-link:hover {
+    .icon-btn {
+      padding: 0 10px;
+      min-width: 34px;
+      font-family: inherit;
+    }
+
+    .chip-link:hover,
+    .icon-btn:hover {
       border-color: var(--accent);
+      color: var(--accent);
       text-decoration: none;
     }
 
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-      gap: 14px;
-      margin-bottom: 24px;
+    .icon-btn svg {
+      width: 16px;
+      height: 16px;
+      display: block;
     }
 
-    .stat-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      box-shadow: var(--shadow);
-    }
-
-    .stat-label {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .stat-value {
-      margin-top: 6px;
-      font-size: 1.6rem;
-      font-weight: 700;
-    }
-
-    .stat-value.small-ts {
-      font-size: 1rem;
-      font-weight: 600;
-      padding-top: 6px;
-      word-break: break-word;
-    }
-
-    .stat-sub {
-      margin-top: 4px;
-      font-size: 0.78rem;
-      color: var(--text-muted);
-    }
+    .theme-icon-sun { display: none; }
+    .theme-icon-moon { display: block; }
+    :root[data-theme="dark"] .theme-icon-sun { display: block; }
+    :root[data-theme="dark"] .theme-icon-moon { display: none; }
 
     .panel {
       background: var(--surface);
@@ -179,12 +226,29 @@
       overflow: hidden;
     }
 
+    .section-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
     .toolbar {
       display: flex;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 10px;
       align-items: center;
-      padding: 14px 16px;
+      padding: 12px 16px;
       border-bottom: 1px solid var(--border);
       background: var(--surface-alt);
     }
@@ -197,7 +261,15 @@
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--text);
-      font-size: 0.9rem;
+      font-size: 0.88rem;
+      font-family: inherit;
+    }
+
+    .toolbar input[type="search"]:focus,
+    .toolbar select:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: -1px;
+      border-color: var(--accent);
     }
 
     .toolbar input[type="search"] {
@@ -210,8 +282,7 @@
     }
 
     .count-note {
-      margin-left: auto;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: var(--text-muted);
     }
 
@@ -223,7 +294,7 @@
       padding: 12px 16px;
       border-bottom: 1px solid var(--border);
       background: var(--accent-soft);
-      font-size: 0.86rem;
+      font-size: 0.85rem;
     }
 
     .sub-builder.active {
@@ -236,7 +307,7 @@
       border-radius: 6px;
       border: 1px solid var(--border);
       font-size: 0.8rem;
-      max-width: 420px;
+      max-width: 400px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -255,25 +326,29 @@
 
     th, td {
       text-align: left;
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--border);
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border-subtle);
       vertical-align: middle;
     }
 
     th {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--text-muted);
       background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
     }
 
-    tr:last-child td { border-bottom: none; }
-    tr:hover td { background: var(--surface-alt); }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: var(--surface-alt); }
 
     .pkg-name { font-weight: 600; display: block; }
-    .pkg-id {
+
+    .pkg-id,
+    .mono-muted {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 0.78rem;
       color: var(--text-muted);
@@ -282,7 +357,17 @@
     .version-code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-weight: 600;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
+    }
+
+    .version-old {
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .version-arrow {
+      color: var(--text-muted);
+      margin: 0 4px;
     }
 
     .tag-list {
@@ -313,7 +398,7 @@
       border-radius: 999px;
       font-size: 0.76rem;
       font-weight: 600;
-      text-transform: lowercase;
+      white-space: nowrap;
     }
 
     .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
@@ -336,7 +421,8 @@
       border-radius: 6px;
       font-size: 0.78rem;
       font-weight: 500;
-      transition: border-color 0.15s ease, background 0.15s ease;
+      font-family: inherit;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
     }
 
     .btn:hover {
@@ -350,68 +436,157 @@
       background: var(--ok-bg);
     }
 
-    .section-header {
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .section-header h2 {
-      margin: 0;
-      font-size: 1.05rem;
-    }
-
-    .timeline {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-    }
-
-    .timeline-item {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px 16px;
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .timeline-item:last-child { border-bottom: none; }
-
-    .timeline-main {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
     .timeline-time {
       font-size: 0.82rem;
       color: var(--text-muted);
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      white-space: nowrap;
     }
 
     .empty-state {
       padding: 28px 16px;
       text-align: center;
       color: var(--text-muted);
-      font-size: 0.92rem;
+      font-size: 0.9rem;
     }
 
     .footer {
+      margin-top: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 4px;
       text-align: center;
       font-size: 0.82rem;
       color: var(--text-muted);
-      margin-top: 16px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-subtle);
     }
 
-    @media (max-width: 720px) {
-      th:nth-child(4), td:nth-child(4),
-      th:nth-child(7), td:nth-child(7) {
+    [hidden] {
+      display: none !important;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 680px;
+      max-height: 85vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: var(--surface);
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 650;
+    }
+
+    .modal-body {
+      padding: 16px 18px 20px;
+      font-size: 0.88rem;
+    }
+
+    .modal-body h3 {
+      margin: 0 0 10px;
+      font-size: 0.9rem;
+      font-weight: 650;
+    }
+
+    .modal-body h3:not(:first-child) {
+      margin-top: 18px;
+    }
+
+    .modal-note {
+      margin: 0 0 10px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .docs-list {
+      margin: 0;
+      padding-left: 18px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .docs-list li {
+      color: var(--text);
+    }
+
+    .docs-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .docs-table th,
+    .docs-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      text-align: left;
+    }
+
+    .docs-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .docs-table code,
+    .docs-list code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.8rem;
+      padding: 1px 5px;
+      border-radius: 5px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border-subtle);
+    }
+
+    @media (max-width: 760px) {
+      .controls {
+        padding-left: 0;
+        margin-left: 0;
+        border-left: none;
+      }
+
+      #packages-table th:nth-child(4),
+      #packages-table td:nth-child(4),
+      #packages-table th:nth-child(7),
+      #packages-table td:nth-child(7) {
+        display: none;
+      }
+
+      #recent-table th:nth-child(3),
+      #recent-table td:nth-child(3) {
         display: none;
       }
     }
@@ -421,78 +596,148 @@
   <div class="container">
     <header class="header">
       <div class="brand">
-        <h1>
-          <span>{{ site_title }}</span>
-          <span class="readonly-pill">Read-Only</span>
-        </h1>
-        <p>Automated software version tracker powered by nvchecker</p>
+        <svg class="brand-logo" viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="14" fill="#0969da" />
+          <circle cx="19" cy="45" r="5" fill="#ffffff" />
+          <path d="M15 30a19 19 0 0 1 19 19" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" />
+          <path d="M15 17a32 32 0 0 1 32 32" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" />
+          <path d="M39 17h10v10M49 17 37 29" fill="none" stroke="#79c0ff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <div>
+          <h1>{{ site_title }}</h1>
+          <p data-i18n="subtitle">Software release tracker powered by nvchecker</p>
+        </div>
       </div>
-      <nav class="quick-links" aria-label="API and feed endpoints">
-        <a class="chip-link" href="/v1/all.json">JSON All</a>
-        <a class="chip-link" href="/v1/index.json">JSON Index</a>
-        <a class="chip-link" href="/feeds/all.xml">Atom Feed</a>
-        <a class="chip-link" href="/health">Health</a>
-      </nav>
+
+      <div class="header-actions">
+        <nav class="quick-links" aria-label="API endpoints">
+          <a class="chip-link" href="/v1/all.json" data-i18n="nav_json_all">JSON All</a>
+          <a class="chip-link" href="/v1/index.json" data-i18n="nav_json_index">JSON Index</a>
+        </nav>
+
+        <div class="controls">
+          <a class="icon-btn" id="atom-link" href="/feeds/atom.xml" title="Atom Feed" aria-label="Atom Feed">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 11a9 9 0 0 1 9 9"></path>
+              <path d="M4 4a16 16 0 0 1 16 16"></path>
+              <circle cx="5" cy="19" r="1.2" fill="currentColor"></circle>
+            </svg>
+          </a>
+          <button type="button" class="icon-btn" id="docs-toggle" title="Usage & API Reference" aria-label="Usage & API Reference" aria-haspopup="dialog" aria-controls="docs-modal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" id="theme-toggle" title="Toggle dark mode" aria-label="Toggle dark mode">
+            <svg class="theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+            </svg>
+            <svg class="theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
     </header>
 
-    <section class="stats-grid" aria-label="Overview statistics">
-      <div class="stat-card">
-        <div class="stat-label">Total</div>
-        <div class="stat-value">{{ stats.total | default(0) }}</div>
-        <div class="stat-sub">Pending: {{ stats.pending | default(0) }}</div>
+    <section class="panel" id="recent-releases" aria-label="Recent updates">
+      <div class="section-header">
+        <h2 data-i18n="recent_title">Recent Updates</h2>
       </div>
-      <div class="stat-card">
-        <div class="stat-label">OK</div>
-        <div class="stat-value">{{ stats.ok | default(0) }}</div>
-        <div class="stat-sub">Healthy checks</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Stale / Error</div>
-        <div class="stat-value">{{ (stats.stale | default(0)) + (stats.error | default(0)) }}</div>
-        <div class="stat-sub">Stale: {{ stats.stale | default(0) }} · Error: {{ stats.error | default(0) }}</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">Last Checked</div>
-        <div class="stat-value small-ts js-timestamp" data-ts="{{ stats.last_checked_at or '' }}">
-          {{ stats.last_checked_at or "Never" }}
-        </div>
-        <div class="stat-sub">Updated: <span class="js-timestamp" data-ts="{{ stats.last_updated_at or '' }}">{{ stats.last_updated_at or "Never" }}</span></div>
+      <div class="table-wrap">
+        {% set recent_events = events[:3] %}
+        {% if recent_events %}
+        <table id="recent-table">
+          <thead>
+            <tr>
+              <th data-i18n="col_package">Package</th>
+              <th data-i18n="col_change">Version</th>
+              <th data-i18n="col_category">Category</th>
+              <th data-i18n="col_detected">Detected At</th>
+              <th data-i18n="col_link">Link</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ev in recent_events %}
+            <tr class="recent-row">
+              <td>
+                <span class="pkg-name">{{ ev.pkg_name }}</span>
+                <span class="pkg-id">{{ ev.pkg_id }}</span>
+              </td>
+              <td>
+                <span class="version-code">
+                  {% if ev.old_version %}
+                    <span class="version-old">{{ ev.old_version }}</span><span class="version-arrow">&rarr;</span><span>{{ ev.new_version }}</span>
+                  {% else %}
+                    <span>{{ ev.new_version }}</span> <span class="mono-muted" data-i18n="initial_tag">(initial)</span>
+                  {% endif %}
+                </span>
+              </td>
+              <td>
+                <a class="cat-pill" href="/feeds/category/{{ ev.category | urlencode }}.xml">{{ ev.category }}</a>
+              </td>
+              <td>
+                <span class="timeline-time js-timestamp" data-ts="{{ ev.detected_at or '' }}">
+                  {{ ev.detected_at or "-" }}
+                </span>
+              </td>
+              <td>
+                {% if ev.url %}
+                <a class="btn" href="{{ ev.url }}" target="_blank" rel="noopener noreferrer" data-i18n="release_link">Release</a>
+                {% else %}
+                <span class="pkg-id">-</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state" data-i18n="empty_recent">No release events recorded yet.</div>
+        {% endif %}
       </div>
     </section>
 
-    <section class="panel" aria-label="Tracked packages">
+    <section class="panel" id="all-packages" aria-label="All packages">
+      <div class="section-header">
+        <h2 data-i18n="all_title">All Packages</h2>
+        <span class="count-note" id="visible-count">{{ packages | length }} packages</span>
+      </div>
+
       <div class="toolbar">
         <input
           id="search-input"
           type="search"
           placeholder="Search packages by name, id, source, or tag..."
+          data-i18n-placeholder="search_placeholder"
           aria-label="Search packages"
         />
         <select id="category-filter" aria-label="Filter by category">
-          <option value="">All categories</option>
+          <option value="" data-i18n="all_categories">All categories</option>
           {% for cat in categories %}
           <option value="{{ cat }}">{{ cat }}</option>
           {% endfor %}
         </select>
         <select id="status-filter" aria-label="Filter by status">
-          <option value="">All statuses</option>
-          <option value="ok">ok</option>
-          <option value="stale">stale</option>
-          <option value="error">error</option>
-          <option value="pending">pending</option>
+          <option value="" data-i18n="all_statuses">All statuses</option>
+          <option value="ok" data-i18n="status_ok">ok</option>
+          <option value="stale" data-i18n="status_stale">stale</option>
+          <option value="error" data-i18n="status_error">error</option>
+          <option value="pending" data-i18n="status_pending">pending</option>
         </select>
-        <span class="count-note" id="visible-count">{{ packages | length }} packages</span>
       </div>
 
       <div class="sub-builder" id="sub-builder">
         <strong id="sub-selected-count">0 selected</strong>
         <span>RSS:</span>
         <code id="sub-rss-url"></code>
-        <button type="button" class="btn" id="copy-sub-rss">Copy RSS</button>
+        <button type="button" class="btn" id="copy-sub-rss" data-i18n="copy_rss">Copy RSS</button>
         <span>JSON:</span>
         <code id="sub-json-url"></code>
-        <button type="button" class="btn" id="copy-sub-json">Copy JSON</button>
-        <button type="button" class="btn" id="clear-selection">Clear</button>
+        <button type="button" class="btn" id="copy-sub-json" data-i18n="copy_json">Copy JSON</button>
+        <button type="button" class="btn" id="clear-selection" data-i18n="clear">Clear</button>
       </div>
 
       <div class="table-wrap">
@@ -501,13 +746,13 @@
           <thead>
             <tr>
               <th style="width: 36px;"><input type="checkbox" id="select-all-visible" aria-label="Select all visible packages" /></th>
-              <th>Package</th>
-              <th>Version</th>
-              <th>Source</th>
-              <th>Category / Tags</th>
-              <th>Status</th>
-              <th>Updated At</th>
-              <th>Endpoints</th>
+              <th data-i18n="col_package">Package</th>
+              <th data-i18n="col_version">Version</th>
+              <th data-i18n="col_source">Source</th>
+              <th data-i18n="col_cat_tags">Category / Tags</th>
+              <th data-i18n="col_status">Status</th>
+              <th data-i18n="col_updated">Updated At</th>
+              <th data-i18n="col_endpoints">Endpoints</th>
             </tr>
           </thead>
           <tbody>
@@ -543,7 +788,7 @@
               </td>
               <td><span class="pkg-id">{{ pkg.source }}</span></td>
               <td>
-                <a class="cat-pill" href="/feeds/category/{{ pkg.category | urlencode }}.xml" title="Category Atom feed">{{ pkg.category }}</a>
+                <a class="cat-pill" href="/feeds/category/{{ pkg.category | urlencode }}.xml" data-i18n-title="cat_feed_title" title="Category Atom feed">{{ pkg.category }}</a>
                 {% if pkg.tags %}
                 <div class="tag-list">
                   {% for tag in pkg.tags %}
@@ -554,7 +799,8 @@
               </td>
               <td>
                 <span
-                  class="badge badge-{{ pkg.status }}"
+                  class="badge badge-{{ pkg.status }} js-status-badge"
+                  data-status="{{ pkg.status }}"
                   {% if pkg.last_error %}title="{{ pkg.last_error }}"{% endif %}
                 >{{ pkg.status }}</span>
               </td>
@@ -574,78 +820,396 @@
             {% endfor %}
           </tbody>
         </table>
-        <div class="empty-state" id="no-match-msg" style="display: none;">
+        <div class="empty-state" id="no-match-msg" style="display: none;" data-i18n="no_match">
           No packages match the current filters.
         </div>
         {% else %}
-        <div class="empty-state">
-          No packages tracked yet. Add packages to <code>configs/nvchecker.toml</code> and run a check.
+        <div class="empty-state" data-i18n="empty_packages">
+          No packages tracked yet. Add packages to nvchecker.toml and run a check.
         </div>
         {% endif %}
       </div>
     </section>
 
-    <section class="panel" aria-label="Recent releases">
-      <div class="section-header">
-        <h2>Recent Releases</h2>
-        <a class="chip-link" href="/feeds/all.xml">Subscribe Atom</a>
-      </div>
-      {% if events %}
-      <ul class="timeline">
-        {% for ev in events %}
-        <li class="timeline-item">
-          <div class="timeline-main">
-            <strong>{{ ev.pkg_name }}</strong>
-            <span class="version-code">
-              {% if ev.old_version %}
-                {{ ev.old_version }} &rarr; {{ ev.new_version }}
-              {% else %}
-                {{ ev.new_version }} (initial)
-              {% endif %}
-            </span>
-            <span class="cat-pill">{{ ev.category }}</span>
-            {% if ev.url %}
-            <a href="{{ ev.url }}" target="_blank" rel="noopener noreferrer">Release</a>
-            {% endif %}
-          </div>
-          <span class="timeline-time js-timestamp" data-ts="{{ ev.detected_at or '' }}">
-            {{ ev.detected_at or "-" }}
-          </span>
-        </li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <div class="empty-state">No release events recorded yet.</div>
-      {% endif %}
-    </section>
-
     <footer class="footer">
-      Strictly read-only dashboard &middot;
-      <a href="/v1/index.json">API Index</a> &middot;
-      <a href="/feeds/all.xml">Atom 1.0</a>
+      <span data-i18n="footer_prefix">Powered by</span>
+      <a href="https://github.com/CAB233/nvfeed" target="_blank" rel="noopener noreferrer">nvfeed</a>
+      <span data-i18n="footer_and">&amp;</span>
+      <a href="https://github.com/lilydjwg/nvchecker" target="_blank" rel="noopener noreferrer">nvchecker</a>
+      <span data-i18n="footer_suffix"></span>
     </footer>
+  </div>
+
+  <div id="docs-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="docs-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="docs-modal-title" data-i18n="docs_title">Usage &amp; API Reference</h2>
+        <button type="button" class="icon-btn" id="docs-close" title="Close" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <h3 data-i18n="docs_web_heading">Web Buttons</h3>
+        <ul class="docs-list">
+          <li><strong data-i18n="nav_json_all">JSON All</strong> — <span data-i18n="docs_btn_all">Open the full JSON map of all tracked packages.</span></li>
+          <li><strong data-i18n="nav_json_index">JSON Index</strong> — <span data-i18n="docs_btn_index">Open site metadata, package status stats, categories, and per-package endpoint URLs.</span></li>
+          <li><strong data-i18n="nav_atom">Atom Feed</strong> — <span data-i18n="docs_btn_atom">Subscribe to the latest 50 release events across all packages (Atom 1.0).</span></li>
+          <li><code>JSON</code> / <code>Badge</code> / <code>RSS</code> — <span data-i18n="docs_btn_row">Copy the single-package JSON, Shields.io badge, or Atom feed URL.</span></li>
+          <li><strong data-i18n="docs_btn_check_label">Row Checkboxes</strong> — <span data-i18n="docs_btn_check">Select multiple packages to generate combined JSON and Atom subscription URLs.</span></li>
+        </ul>
+
+        <h3 data-i18n="docs_api_heading">HTTP API</h3>
+        <p class="modal-note" data-i18n="docs_api_note">All endpoints are read-only GET/HEAD with CORS (*) and ETag / 304 support (Cache-Control: public, max-age=60).</p>
+        <table class="docs-table">
+          <thead>
+            <tr>
+              <th data-i18n="docs_col_endpoint">Endpoint</th>
+              <th data-i18n="docs_col_desc">Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>/v1/pkg/{id}.json</code></td>
+              <td data-i18n="docs_api_pkg">Flat JSON for a single package (top-level version field).</td>
+            </tr>
+            <tr>
+              <td><code>/v1/all.json</code></td>
+              <td data-i18n="docs_api_all">All packages keyed by ID.</td>
+            </tr>
+            <tr>
+              <td><code>/v1/index.json</code></td>
+              <td data-i18n="docs_api_index">Site info, package status statistics, categories, and directory.</td>
+            </tr>
+            <tr>
+              <td><code>/v1/sub.json</code></td>
+              <td data-i18n="docs_api_sub">Filtered JSON via ?ids=, ?category=, ?tag=, ?status=.</td>
+            </tr>
+            <tr>
+              <td><code>/v1/badges/{id}.json</code></td>
+              <td data-i18n="docs_api_badge">Shields.io endpoint badge JSON.</td>
+            </tr>
+            <tr>
+              <td><code>/feeds/atom.xml</code></td>
+              <td data-i18n="docs_api_atom">Atom 1.0 feed of the latest 50 release events.</td>
+            </tr>
+            <tr>
+              <td><code>/feeds/category/{cat}.xml</code></td>
+              <td data-i18n="docs_api_cat_feed">Atom 1.0 feed filtered by category.</td>
+            </tr>
+            <tr>
+              <td><code>/feeds/sub.xml?ids=a,b</code></td>
+              <td data-i18n="docs_api_sub_feed">Atom 1.0 feed for selected package IDs.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
   <script>
     (function () {
+      const I18N = {
+        en: {
+          htmlLang: "en",
+          locale: "en-US",
+          themeToDark: "Switch to dark mode",
+          themeToLight: "Switch to light mode",
+          docsToggleTitle: "Usage & API Reference",
+          docsCloseTitle: "Close",
+          subtitle: "Software release tracker powered by nvchecker",
+          nav_json_all: "JSON All",
+          nav_json_index: "JSON Index",
+          nav_atom: "Atom Feed",
+          recent_title: "Recent Updates",
+          all_title: "All Packages",
+          col_package: "Package",
+          col_change: "Version",
+          col_version: "Version",
+          col_source: "Source",
+          col_category: "Category",
+          col_cat_tags: "Category / Tags",
+          col_status: "Status",
+          col_detected: "Detected At",
+          col_updated: "Updated At",
+          col_link: "Link",
+          col_endpoints: "Endpoints",
+          initial_tag: "(initial)",
+          release_link: "Release",
+          empty_recent: "No release events recorded yet.",
+          empty_packages: "No packages tracked yet. Add packages to nvchecker.toml and run a check.",
+          no_match: "No packages match the current filters.",
+          search_placeholder: "Search packages by name, id, source, or tag...",
+          all_categories: "All categories",
+          all_statuses: "All statuses",
+          status_ok: "ok",
+          status_stale: "stale",
+          status_error: "error",
+          status_pending: "pending",
+          copy_rss: "Copy RSS",
+          copy_json: "Copy JSON",
+          clear: "Clear",
+          copied: "Copied!",
+          copy_prompt: "Copy URL:",
+          cat_feed_title: "Category Atom feed",
+          docs_title: "Usage & API Reference",
+          docs_web_heading: "Web Buttons",
+          docs_btn_all: "Open the full JSON map of all tracked packages.",
+          docs_btn_index: "Open site metadata, package status stats, categories, and per-package endpoint URLs.",
+          docs_btn_atom: "Subscribe to the latest 50 release events across all packages (Atom 1.0).",
+          docs_btn_row: "Copy the single-package JSON, Shields.io badge, or Atom feed URL.",
+          docs_btn_check_label: "Row Checkboxes",
+          docs_btn_check: "Select multiple packages to generate combined JSON and Atom subscription URLs.",
+          docs_api_heading: "HTTP API",
+          docs_api_note: "All endpoints are read-only GET/HEAD with CORS (*) and ETag / 304 support (Cache-Control: public, max-age=60).",
+          docs_col_endpoint: "Endpoint",
+          docs_col_desc: "Description",
+          docs_api_pkg: "Flat JSON for a single package (top-level version field).",
+          docs_api_all: "All packages keyed by ID.",
+          docs_api_index: "Site info, package status statistics, categories, and directory.",
+          docs_api_sub: "Filtered JSON via ?ids=, ?category=, ?tag=, ?status=.",
+          docs_api_badge: "Shields.io endpoint badge JSON.",
+          docs_api_atom: "Atom 1.0 feed of the latest 50 release events.",
+          docs_api_cat_feed: "Atom 1.0 feed filtered by category.",
+          docs_api_sub_feed: "Atom 1.0 feed for selected package IDs.",
+          footer_prefix: "Powered by",
+          footer_and: "&",
+          footer_suffix: "",
+          pkgCount: function (n) { return n + " package" + (n === 1 ? "" : "s"); },
+          selectedCount: function (n) { return n + " selected"; }
+        },
+        zh: {
+          htmlLang: "zh-CN",
+          locale: "zh-CN",
+          themeToDark: "切换到深色模式",
+          themeToLight: "切换到浅色模式",
+          docsToggleTitle: "使用说明与 API 文档",
+          docsCloseTitle: "关闭",
+          subtitle: "基于 nvchecker 的软件版本追踪服务",
+          nav_json_all: "全部 JSON",
+          nav_json_index: "索引 JSON",
+          nav_atom: "Atom 订阅",
+          recent_title: "最近更新",
+          all_title: "全部软件包",
+          col_package: "软件包",
+          col_change: "版本变更",
+          col_version: "当前版本",
+          col_source: "来源",
+          col_category: "分类",
+          col_cat_tags: "分类 / 标签",
+          col_status: "状态",
+          col_detected: "检测时间",
+          col_updated: "更新时间",
+          col_link: "链接",
+          col_endpoints: "订阅接口",
+          initial_tag: "（初始）",
+          release_link: "发布页",
+          empty_recent: "暂无版本更新记录。",
+          empty_packages: "暂未追踪任何软件包，请在 nvchecker.toml 中添加并执行检查。",
+          no_match: "没有符合当前筛选条件的软件包。",
+          search_placeholder: "按名称、ID、来源或标签搜索...",
+          all_categories: "全部分类",
+          all_statuses: "全部状态",
+          status_ok: "正常",
+          status_stale: "陈旧",
+          status_error: "异常",
+          status_pending: "待检查",
+          copy_rss: "复制 RSS",
+          copy_json: "复制 JSON",
+          clear: "清空",
+          copied: "已复制",
+          copy_prompt: "复制链接：",
+          cat_feed_title: "分类 Atom 订阅",
+          docs_title: "使用说明与 API 文档",
+          docs_web_heading: "页面按钮说明",
+          docs_btn_all: "查看所有软件包的完整 JSON 字典。",
+          docs_btn_index: "查看站点信息、软件包状态统计、分类列表及各包接口地址。",
+          docs_btn_atom: "订阅全部软件包最近 50 条版本更新（Atom 1.0）。",
+          docs_btn_row: "一键复制单个软件包的 JSON、Shields.io 徽章或 Atom 订阅地址。",
+          docs_btn_check_label: "表格勾选框",
+          docs_btn_check: "多选软件包后自动生成组合 JSON 与 Atom 订阅链接。",
+          docs_api_heading: "HTTP API 文档",
+          docs_api_note: "所有接口均为只读 GET/HEAD，支持 CORS（*）与 ETag / 304 缓存验证（Cache-Control: public, max-age=60）。",
+          docs_col_endpoint: "路径",
+          docs_col_desc: "说明",
+          docs_api_pkg: "单个软件包的扁平化 JSON（顶层直接含 version 字段）。",
+          docs_api_all: "按包 ID 组织的全部软件包字典。",
+          docs_api_index: "站点信息、包状态统计（stats）、分类与包目录。",
+          docs_api_sub: "按 ?ids=、?category=、?tag=、?status= 条件筛选订阅。",
+          docs_api_badge: "Shields.io Endpoint 动态徽章数据。",
+          docs_api_atom: "全部软件包最近 50 条发布事件的 Atom 1.0 订阅源。",
+          docs_api_cat_feed: "按分类过滤的 Atom 1.0 订阅源。",
+          docs_api_sub_feed: "按指定多个包 ID 过滤的 Atom 1.0 订阅源。",
+          footer_prefix: "由",
+          footer_and: "与",
+          footer_suffix: "驱动",
+          pkgCount: function (n) { return "共 " + n + " 个软件包"; },
+          selectedCount: function (n) { return "已选 " + n + " 项"; }
+        }
+      };
+
       const configuredBase = document.body.getAttribute("data-base-url") || "";
       const origin = (window.location && window.location.origin && window.location.origin !== "null")
         ? window.location.origin
         : configuredBase;
 
+      function detectSystemLang() {
+        const nav = (navigator.language || "").toLowerCase();
+        return nav.startsWith("zh") ? "zh" : "en";
+      }
+
+      const currentLang = detectSystemLang();
+      let visibleCount = document.querySelectorAll(".pkg-row").length;
+      let selectedCount = 0;
+
+      const atomLink = document.getElementById("atom-link");
+      const docsToggle = document.getElementById("docs-toggle");
+      const docsModal = document.getElementById("docs-modal");
+      const docsClose = document.getElementById("docs-close");
+      const themeToggle = document.getElementById("theme-toggle");
+      const searchInput = document.getElementById("search-input");
+      const categoryFilter = document.getElementById("category-filter");
+      const statusFilter = document.getElementById("status-filter");
+      const rows = Array.from(document.querySelectorAll(".pkg-row"));
+      const visibleCountEl = document.getElementById("visible-count");
+      const noMatchEl = document.getElementById("no-match-msg");
+      const checkboxes = Array.from(document.querySelectorAll(".pkg-select"));
+      const selectAll = document.getElementById("select-all-visible");
+      const subBuilder = document.getElementById("sub-builder");
+      const subCountEl = document.getElementById("sub-selected-count");
+      const subRssCode = document.getElementById("sub-rss-url");
+      const subJsonCode = document.getElementById("sub-json-url");
+      const copySubRss = document.getElementById("copy-sub-rss");
+      const copySubJson = document.getElementById("copy-sub-json");
+      const clearSelection = document.getElementById("clear-selection");
+
+      function t(key) {
+        const dict = I18N[currentLang] || I18N.en;
+        return dict[key] !== undefined ? dict[key] : I18N.en[key];
+      }
+
+      function getCurrentTheme() {
+        if (document.documentElement.dataset.theme === "dark") return "dark";
+        if (document.documentElement.dataset.theme === "light") return "light";
+        return (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+      }
+
+      function updateThemeButton() {
+        if (!themeToggle) return;
+        const isDark = getCurrentTheme() === "dark";
+        const label = isDark ? t("themeToLight") : t("themeToDark");
+        themeToggle.setAttribute("title", label);
+        themeToggle.setAttribute("aria-label", label);
+      }
+
       function formatTimestamps() {
-        const nodes = document.querySelectorAll(".js-timestamp");
-        nodes.forEach(function (el) {
+        const locale = t("locale");
+        document.querySelectorAll(".js-timestamp").forEach(function (el) {
           const ts = el.getAttribute("data-ts");
           if (!ts) return;
           const date = new Date(ts);
           if (Number.isNaN(date.getTime())) return;
-          el.textContent = date.toLocaleString();
+          el.textContent = date.toLocaleString(locale);
           el.setAttribute("title", ts);
         });
       }
 
+      function applyLanguage() {
+        const dict = I18N[currentLang];
+        document.documentElement.lang = dict.htmlLang;
+
+        document.querySelectorAll("[data-i18n]").forEach(function (el) {
+          const key = el.getAttribute("data-i18n");
+          if (key && dict[key] !== undefined) {
+            el.textContent = dict[key];
+          }
+        });
+
+        document.querySelectorAll("[data-i18n-placeholder]").forEach(function (el) {
+          const key = el.getAttribute("data-i18n-placeholder");
+          if (key && dict[key] !== undefined) {
+            el.setAttribute("placeholder", dict[key]);
+          }
+        });
+
+        document.querySelectorAll("[data-i18n-title]").forEach(function (el) {
+          const key = el.getAttribute("data-i18n-title");
+          if (key && dict[key] !== undefined) {
+            el.setAttribute("title", dict[key]);
+          }
+        });
+
+        document.querySelectorAll(".js-status-badge").forEach(function (el) {
+          const st = el.getAttribute("data-status");
+          const key = "status_" + st;
+          if (st && dict[key] !== undefined) {
+            el.textContent = dict[key];
+          }
+        });
+
+        if (atomLink) {
+          atomLink.setAttribute("title", dict.nav_atom);
+          atomLink.setAttribute("aria-label", dict.nav_atom);
+        }
+        if (docsToggle) {
+          docsToggle.setAttribute("title", dict.docsToggleTitle);
+          docsToggle.setAttribute("aria-label", dict.docsToggleTitle);
+        }
+        if (docsClose) {
+          docsClose.setAttribute("title", dict.docsCloseTitle);
+          docsClose.setAttribute("aria-label", dict.docsCloseTitle);
+        }
+
+        if (visibleCountEl) {
+          visibleCountEl.textContent = dict.pkgCount(visibleCount);
+        }
+        if (subCountEl) {
+          subCountEl.textContent = dict.selectedCount(selectedCount);
+        }
+
+        updateThemeButton();
+        formatTimestamps();
+      }
+
+      function openDocsModal() {
+        if (!docsModal) return;
+        docsModal.hidden = false;
+        if (docsClose) docsClose.focus();
+      }
+
+      function closeDocsModal() {
+        if (!docsModal || docsModal.hidden) return;
+        docsModal.hidden = true;
+        if (docsToggle) docsToggle.focus();
+      }
+
+      if (docsToggle) {
+        docsToggle.addEventListener("click", openDocsModal);
+      }
+      if (docsClose) {
+        docsClose.addEventListener("click", closeDocsModal);
+      }
+      if (docsModal) {
+        docsModal.addEventListener("click", function (event) {
+          if (event.target === docsModal) closeDocsModal();
+        });
+      }
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") closeDocsModal();
+      });
+
+      if (themeToggle) {
+        themeToggle.addEventListener("click", function () {
+          const next = getCurrentTheme() === "dark" ? "light" : "dark";
+          document.documentElement.dataset.theme = next;
+          try { localStorage.setItem("nvfeed-theme", next); } catch (_e) {}
+          updateThemeButton();
+        });
+      }
+
       async function copyText(text, btn) {
+        const key = btn.getAttribute("data-i18n");
         const original = btn.textContent;
         try {
           if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -660,23 +1224,16 @@
             document.execCommand("copy");
             document.body.removeChild(ta);
           }
-          btn.textContent = "Copied!";
+          btn.textContent = t("copied");
           btn.classList.add("copied");
           setTimeout(function () {
-            btn.textContent = original;
+            btn.textContent = key ? t(key) : original;
             btn.classList.remove("copied");
           }, 1400);
         } catch (_err) {
-          window.prompt("Copy URL:", text);
+          window.prompt(t("copy_prompt"), text);
         }
       }
-
-      const searchInput = document.getElementById("search-input");
-      const categoryFilter = document.getElementById("category-filter");
-      const statusFilter = document.getElementById("status-filter");
-      const rows = Array.from(document.querySelectorAll(".pkg-row"));
-      const visibleCountEl = document.getElementById("visible-count");
-      const noMatchEl = document.getElementById("no-match-msg");
 
       function applyFilters() {
         const q = (searchInput ? searchInput.value : "").trim().toLowerCase();
@@ -693,8 +1250,9 @@
           if (show) visible += 1;
         });
 
+        visibleCount = visible;
         if (visibleCountEl) {
-          visibleCountEl.textContent = visible + " package" + (visible === 1 ? "" : "s");
+          visibleCountEl.textContent = I18N[currentLang].pkgCount(visible);
         }
         if (noMatchEl) {
           noMatchEl.style.display = (rows.length > 0 && visible === 0) ? "block" : "none";
@@ -712,18 +1270,9 @@
         });
       });
 
-      const checkboxes = Array.from(document.querySelectorAll(".pkg-select"));
-      const selectAll = document.getElementById("select-all-visible");
-      const subBuilder = document.getElementById("sub-builder");
-      const subCountEl = document.getElementById("sub-selected-count");
-      const subRssCode = document.getElementById("sub-rss-url");
-      const subJsonCode = document.getElementById("sub-json-url");
-      const copySubRss = document.getElementById("copy-sub-rss");
-      const copySubJson = document.getElementById("copy-sub-json");
-      const clearSelection = document.getElementById("clear-selection");
-
       function updateSubBuilder() {
         const selected = checkboxes.filter(function (cb) { return cb.checked; }).map(function (cb) { return cb.value; });
+        selectedCount = selected.length;
         if (!subBuilder) return;
         if (selected.length === 0) {
           subBuilder.classList.remove("active");
@@ -732,7 +1281,7 @@
         const joined = encodeURIComponent(selected.join(",")).replace(/%2C/g, ",");
         const rssUrl = origin + "/feeds/sub.xml?ids=" + joined;
         const jsonUrl = origin + "/v1/sub.json?ids=" + joined;
-        subCountEl.textContent = selected.length + " selected";
+        subCountEl.textContent = I18N[currentLang].selectedCount(selected.length);
         subRssCode.textContent = rssUrl;
         subJsonCode.textContent = jsonUrl;
         subBuilder.classList.add("active");
@@ -772,7 +1321,7 @@
         });
       }
 
-      formatTimestamps();
+      applyLanguage();
     })();
   </script>
 </body>

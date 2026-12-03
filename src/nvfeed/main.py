@@ -21,8 +21,6 @@ from nvfeed.settings import AppSettings, load_settings
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_CONFIG_PATH = Path("configs/nvfeed.toml")
-
 
 def _load_bundle(
     settings_path: Path,
@@ -184,8 +182,8 @@ def build_parser() -> argparse.ArgumentParser:
         "-c",
         "--config",
         type=Path,
-        default=DEFAULT_CONFIG_PATH,
-        help="Path to nvfeed.toml (default: configs/nvfeed.toml)",
+        required=True,
+        help="Path to nvfeed.toml",
     )
     serve_parser.add_argument("--host", default=None, help="Override listen host")
     serve_parser.add_argument("--port", type=int, default=None, help="Override listen port")
@@ -195,8 +193,8 @@ def build_parser() -> argparse.ArgumentParser:
         "-c",
         "--config",
         type=Path,
-        default=DEFAULT_CONFIG_PATH,
-        help="Path to nvfeed.toml (default: configs/nvfeed.toml)",
+        required=True,
+        help="Path to nvfeed.toml",
     )
     check_parser.add_argument(
         "--all",
@@ -218,8 +216,8 @@ def build_parser() -> argparse.ArgumentParser:
         "-c",
         "--config",
         type=Path,
-        default=DEFAULT_CONFIG_PATH,
-        help="Path to nvfeed.toml (default: configs/nvfeed.toml)",
+        required=True,
+        help="Path to nvfeed.toml",
     )
 
     return parser

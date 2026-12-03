@@ -5,7 +5,7 @@ base_url = "http://localhost:8000"
 site_title = "nvfeed"
 
 [nvchecker]
-config_path = "./configs/nvchecker.toml.example"
+config_path = "./config/nvchecker.toml.example"
 auto_reload = true
 reload_interval = "30s"
 command = "nvchecker"

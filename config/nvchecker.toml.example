@@ -1,6 +1,6 @@
 # Pure native nvchecker configuration file.
-# Works standalone with: nvchecker -c configs/nvchecker.toml
-# Never add nvfeed-specific metadata here; put overrides in configs/nvfeed.toml.
+# Works standalone with: nvchecker -c nvchecker.toml
+# Never add nvfeed-specific metadata here; put overrides in nvfeed.toml.
 
 [__config__]
 max_concurrency = 10
