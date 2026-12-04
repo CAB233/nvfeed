@@ -217,7 +217,7 @@ def create_app(
     """Create the strictly read-only FastAPI application for nvfeed."""
     app = FastAPI(
         title=settings.server.site_title,
-        version=getattr(nvfeed, "__version__", "0.1.0"),
+        version=nvfeed.__version__,
         lifespan=lifespan,
     )
     app.state.db = db
@@ -327,7 +327,6 @@ def create_app(
         rendered = template.render(
             site_title=current_settings.server.site_title,
             base_url=current_settings.server.base_url.rstrip("/"),
-            app_version=getattr(nvfeed, "__version__", "0.1.0"),
             lang=lang,
             t=texts,
             pkg_count_label=format_pkg_count(lang, len(pkg_views)),
