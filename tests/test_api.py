@@ -196,6 +196,9 @@ async def test_strictly_readonly_rejects_mutations(api_env) -> None:
     paths = [
         "/",
         "/favicon.ico",
+        "/static/style.css",
+        "/static/app.js",
+        "/static/favicon.svg",
         "/v1/all.json",
         "/v1/index.json",
         "/v1/pkg/vscode.json",
@@ -262,6 +265,8 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert "stats-grid" not in html
     assert 'id="status-filter"' in html
     assert "js-status-badge" in html
+    assert "rate limited" not in html
+    assert 'el.setAttribute("title", ts)' not in html
     assert 'id="lang-toggle"' not in html
     assert "subscribe_atom" not in html
     assert html.index('id="recent-releases"') < html.index('id="all-packages"')
@@ -274,12 +279,49 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert html.index('class="quick-links"') < html.index('class="controls"')
     assert html.index('class="controls"') < html.index('id="atom-link"') < html.index('id="docs-toggle"') < html.index('id="theme-toggle"')
     assert 'rel="icon"' in html
+    assert "/static/favicon.svg?v=" in html
+    assert "/static/style.css?v=" in html
+    assert "/static/app.js?v=" in html
     assert "Recent Updates" in html
     assert "Powered by" in html
     assert "https://github.com/CAB233/nvfeed" in html
     assert "nvchecker" in html
-    assert "margin-top: auto;" in html
     assert "最近更新" not in html
+
+    # Static assets: versioned immutable cache, ETag/304, and whitelist 404
+    import re
+
+    for asset_name, expected_ct in (
+        ("style.css", "text/css"),
+        ("app.js", "text/javascript"),
+        ("favicon.svg", "image/svg+xml"),
+    ):
+        match = re.search(rf"/static/{re.escape(asset_name)}\?v=([0-9a-f]{{8}})", html)
+        assert match is not None, f"Missing versioned URL for {asset_name}"
+        ver_url = match.group(0)
+
+        asset_resp = await client.get(ver_url)
+        assert asset_resp.status_code == 200
+        assert expected_ct in asset_resp.headers["content-type"]
+        assert "immutable" in asset_resp.headers["cache-control"]
+        etag = asset_resp.headers.get("etag")
+        assert etag is not None
+
+        not_mod = await client.get(ver_url, headers={"If-None-Match": etag})
+        assert not_mod.status_code == 304
+        assert not_mod.content == b""
+
+        unversioned = await client.get(f"/static/{asset_name}")
+        assert unversioned.status_code == 200
+        assert "immutable" not in unversioned.headers["cache-control"]
+
+        if asset_name == "style.css":
+            assert "margin-top: auto;" in asset_resp.text
+        elif asset_name == "app.js":
+            assert 'el.setAttribute("title", ts)' not in asset_resp.text
+
+    missing_static = await client.get("/static/missing.css")
+    assert missing_static.status_code == 404
 
     # Server-side i18n via Accept-Language avoids initial language flash
     zh_resp = await client.get("/", headers={"Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8"})

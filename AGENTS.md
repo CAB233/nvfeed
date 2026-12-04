@@ -21,8 +21,9 @@
 - `src/nvfeed/notifier.py`：Apprise 通知分发器（单条/聚合版本推送与 `health` 告警）。
 - `src/nvfeed/scheduler.py`：配置 `auto_reload`、互斥锁检查循环与失败重试调度。
 - `src/nvfeed/feeds.py`：标准库 `xml.etree.ElementTree` 确定性 Atom 1.0 生成器。
-- `src/nvfeed/api.py`：只读 FastAPI 路由（`/`、`/v1/*`、`/feeds/*`）、CORS 与 `ETag`/304。
-- `src/nvfeed/templates/index.html`：自包含 Jinja2 + 原生 JS 只读看板。
+- `src/nvfeed/i18n.py`：看板中英文字典与 `Accept-Language` 语言协商。
+- `src/nvfeed/api.py`：只读 FastAPI 路由（`/`、`/static/*`、`/favicon.ico`、`/v1/*`、`/feeds/*`）、CORS 与 `ETag`/304。
+- `src/nvfeed/templates/index.html` 与 `src/nvfeed/static/`（`style.css`、`app.js`、`favicon.svg`）：无构建依赖的只读看板模板与静态资源。
 - `src/nvfeed/main.py`：`argparse` CLI 入口（`nvfeed serve`、`nvfeed check`、`nvfeed validate`）。
 - `config/*.example`：原生 `nvchecker.toml`、`keyfile.toml` 与 `nvfeed.toml` 示例配置。
 - `tests/`：单元与集成测试套件（`test_config`、`test_db`、`test_runner`、`test_notifier`、`test_scheduler`、`test_feeds`、`test_api`）。
