@@ -283,6 +283,10 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert "/static/style.css?v=" in html
     assert "/static/app.js?v=" in html
     assert "Recent Updates" in html
+    assert "Checked At" in html
+    assert "Updated At" not in html
+    # caddy has never succeeded (updated_at is None) but was checked at 10:10Z
+    assert 'data-ts="2026-12-01T10:10:00Z"' in html
     assert "Powered by" in html
     assert "https://github.com/CAB233/nvfeed" in html
     assert "nvchecker" in html
@@ -330,6 +334,8 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     zh_html = zh_resp.text
     assert '<html lang="zh-CN">' in zh_html
     assert "最近更新" in zh_html
+    assert "检查时间" in zh_html
+    assert "更新时间" not in zh_html
     assert "全部软件包" in zh_html
     assert "共 4 个软件包" in zh_html
     assert "驱动" in zh_html

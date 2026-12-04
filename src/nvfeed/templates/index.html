@@ -177,7 +177,7 @@
               <th>{{ t.col_source }}</th>
               <th>{{ t.col_cat_tags }}</th>
               <th>{{ t.col_status }}</th>
-              <th>{{ t.col_updated }}</th>
+              <th>{{ t.col_checked }}</th>
               <th>{{ t.col_endpoints }}</th>
             </tr>
           </thead>
@@ -230,8 +230,8 @@
                 >{{ t["status_" ~ pkg.status] | default(pkg.status) }}</span>
               </td>
               <td>
-                <span class="timeline-time js-timestamp" data-ts="{{ pkg.updated_at or '' }}">
-                  {{ pkg.updated_at or "-" }}
+                <span class="timeline-time js-timestamp" data-ts="{{ pkg.checked_at or '' }}">
+                  {{ pkg.checked_at or "-" }}
                 </span>
               </td>
               <td>

@@ -302,7 +302,6 @@ def create_app(
                 "homepage": pkg.homepage,
                 "url": pkg.url,
                 "status": pkg.status,
-                "updated_at": _dt_iso(pkg.updated_at),
                 "checked_at": _dt_iso(pkg.checked_at),
             }
             for pkg in packages
