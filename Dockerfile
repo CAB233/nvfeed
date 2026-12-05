@@ -14,13 +14,12 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     && uv export --frozen --no-dev --no-hashes --no-emit-project --no-emit-package pycurl -o /tmp/requirements.txt \
     && uv pip install --python /app/.venv/bin/python --no-deps -r /tmp/requirements.txt
 
-COPY pyproject.toml README.md ./
-COPY src ./src
+COPY . ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv pip install --python /app/.venv/bin/python --no-deps .
 
 
-FROM python:3.12-alpine3.23
+FROM alpine:3.23
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1
