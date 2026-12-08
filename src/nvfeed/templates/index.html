@@ -25,6 +25,8 @@
   data-theme-to-light="{{ t.theme_to_light }}"
   data-copied="{{ t.copied }}"
   data-copy-prompt="{{ t.copy_prompt }}"
+  data-recent-collapse="{{ t.recent_collapse }}"
+  data-recent-expand="{{ t.recent_expand }}"
 >
   <div class="container">
     <header class="header">
@@ -70,60 +72,102 @@
     </header>
 
     <section class="panel" id="recent-releases" aria-label="{{ t.recent_title }}">
-      <div class="section-header">
-        <h2>{{ t.recent_title }}</h2>
+      <div class="section-header recent-header">
+        <div class="recent-header-left">
+          <h2>{{ t.recent_title }}</h2>
+          <div class="range-tabs" id="recent-range-tabs" role="tablist" aria-label="{{ t.recent_tabs_label }}">
+            <button type="button" class="range-tab active" role="tab" aria-selected="true" data-range="since_yesterday">{{ t.range_since_yesterday }}</button>
+            <button type="button" class="range-tab" role="tab" aria-selected="false" data-range="today">{{ t.range_today }}</button>
+            <button type="button" class="range-tab" role="tab" aria-selected="false" data-range="yesterday">{{ t.range_yesterday }}</button>
+            <button type="button" class="range-tab" role="tab" aria-selected="false" data-range="3d">{{ t.range_3d }}</button>
+            <button type="button" class="range-tab" role="tab" aria-selected="false" data-range="7d">{{ t.range_7d }}</button>
+            <button type="button" class="range-tab" role="tab" aria-selected="false" data-range="30d">{{ t.range_30d }}</button>
+          </div>
+          <select id="recent-range-select" class="range-select" aria-label="{{ t.recent_tabs_label }}">
+            <option value="since_yesterday" selected>{{ t.range_since_yesterday }}</option>
+            <option value="today">{{ t.range_today }}</option>
+            <option value="yesterday">{{ t.range_yesterday }}</option>
+            <option value="3d">{{ t.range_3d }}</option>
+            <option value="7d">{{ t.range_7d }}</option>
+            <option value="30d">{{ t.range_30d }}</option>
+          </select>
+        </div>
+        <div class="recent-header-right">
+          <button
+            type="button"
+            class="collapse-btn"
+            id="recent-collapse-toggle"
+            aria-expanded="true"
+            aria-controls="recent-body"
+            title="{{ t.recent_collapse }}"
+            aria-label="{{ t.recent_collapse }}"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m18 15-6-6-6 6"></path>
+            </svg>
+          </button>
+        </div>
       </div>
-      <div class="table-wrap">
-        {% set recent_events = events[:3] %}
-        {% if recent_events %}
-        <table id="recent-table">
-          <thead>
-            <tr>
-              <th>{{ t.col_package }}</th>
-              <th>{{ t.col_change }}</th>
-              <th>{{ t.col_category }}</th>
-              <th>{{ t.col_detected }}</th>
-              <th>{{ t.col_link }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for ev in recent_events %}
-            <tr class="recent-row">
-              <td>
-                <span class="pkg-name">{{ ev.pkg_name }}</span>
-                <span class="pkg-id">{{ ev.pkg_id }}</span>
-              </td>
-              <td>
-                <span class="version-code">
-                  {% if ev.old_version %}
-                    <span class="version-old">{{ ev.old_version }}</span><span class="version-arrow">&rarr;</span><span>{{ ev.new_version }}</span>
+      <div class="recent-body" id="recent-body">
+        <div class="table-wrap recent-table-wrap">
+          {% if events %}
+          <table id="recent-table">
+            <thead>
+              <tr>
+                <th>{{ t.col_package }}</th>
+                <th>{{ t.col_change }}</th>
+                <th>{{ t.col_cat_tags }}</th>
+                <th>{{ t.col_detected }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ev in events %}
+              <tr class="recent-row" data-ts="{{ ev.detected_at or '' }}">
+                <td>
+                  {% if ev.homepage %}
+                  <a class="pkg-name" href="{{ ev.homepage }}" target="_blank" rel="noopener noreferrer">{{ ev.pkg_name }}</a>
                   {% else %}
-                    <span>{{ ev.new_version }}</span> <span class="mono-muted">{{ t.initial_tag }}</span>
+                  <span class="pkg-name">{{ ev.pkg_name }}</span>
                   {% endif %}
-                </span>
-              </td>
-              <td>
-                <a class="cat-pill" href="/feeds/category/{{ ev.category | urlencode }}.xml">{{ ev.category }}</a>
-              </td>
-              <td>
-                <span class="timeline-time js-timestamp" data-ts="{{ ev.detected_at or '' }}">
-                  {{ ev.detected_at or "-" }}
-                </span>
-              </td>
-              <td>
-                {% if ev.url %}
-                <a class="btn" href="{{ ev.url }}" target="_blank" rel="noopener noreferrer">{{ t.release_link }}</a>
-                {% else %}
-                <span class="pkg-id">-</span>
-                {% endif %}
-              </td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-        {% else %}
-        <div class="empty-state">{{ t.empty_recent }}</div>
-        {% endif %}
+                  <span class="pkg-id">{{ ev.pkg_id }}</span>
+                </td>
+                <td>
+                  <span class="version-code">
+                    {% if ev.old_version -%}
+                      <span class="version-old">{{ ev.old_version }}</span><span class="version-arrow">&rarr;</span>
+                    {%- endif -%}
+                    {% if ev.url -%}
+                      <a href="{{ ev.url }}" target="_blank" rel="noopener noreferrer">{{ ev.new_version }}</a>
+                    {%- else -%}
+                      <span>{{ ev.new_version }}</span>
+                    {%- endif -%}
+                    {% if not ev.old_version %} <span class="mono-muted">{{ t.initial_tag }}</span>{% endif %}
+                  </span>
+                </td>
+                <td>
+                  <a class="cat-pill" href="/feeds/category/{{ ev.category | urlencode }}.xml" title="{{ t.cat_feed_title }}">{{ ev.category }}</a>
+                  {% if ev.tags %}
+                  <div class="tag-list">
+                    {% for tag in ev.tags %}
+                    <span class="tag-pill">#{{ tag }}</span>
+                    {% endfor %}
+                  </div>
+                  {% endif %}
+                </td>
+                <td>
+                  <span class="timeline-time js-timestamp" data-ts="{{ ev.detected_at or '' }}">
+                    {{ ev.detected_at or "-" }}
+                  </span>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <div class="empty-state" id="recent-empty-msg" style="display: none;">{{ t.recent_empty_range }}</div>
+          {% else %}
+          <div class="empty-state" id="recent-empty-msg">{{ t.empty_recent }}</div>
+          {% endif %}
+        </div>
       </div>
     </section>
 

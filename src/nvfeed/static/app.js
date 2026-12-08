@@ -10,6 +10,8 @@
   const themeToLight = body.dataset.themeToLight || "Switch to light mode";
   const copiedLabel = body.dataset.copied || "Copied!";
   const copyPrompt = body.dataset.copyPrompt || "Copy URL:";
+  const recentCollapseLabel = body.dataset.recentCollapse || "Collapse recent updates";
+  const recentExpandLabel = body.dataset.recentExpand || "Expand recent updates";
 
   function formatPkgCount(n) {
     if (lang === "zh") return "共 " + n + " 个软件包";
@@ -40,6 +42,15 @@
   const copySubRss = document.getElementById("copy-sub-rss");
   const copySubJson = document.getElementById("copy-sub-json");
   const clearSelection = document.getElementById("clear-selection");
+  const recentPanel = document.getElementById("recent-releases");
+  const recentBody = document.getElementById("recent-body");
+  const recentCollapseToggle = document.getElementById("recent-collapse-toggle");
+  const recentTabs = Array.from(document.querySelectorAll("#recent-range-tabs .range-tab"));
+  const recentRangeSelect = document.getElementById("recent-range-select");
+  const recentTable = document.getElementById("recent-table");
+  const recentRows = Array.from(document.querySelectorAll(".recent-row"));
+  const recentEmptyMsg = document.getElementById("recent-empty-msg");
+  let activeRecentRange = "since_yesterday";
 
   function getCurrentTheme() {
     if (document.documentElement.dataset.theme === "dark") return "dark";
@@ -210,6 +221,110 @@
       updateSubBuilder();
     });
   }
+
+  function getRecentRangeBounds(rangeKey, now) {
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfYesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime();
+    switch (rangeKey) {
+      case "today":
+        return { start: startOfToday, end: Infinity };
+      case "yesterday":
+        return { start: startOfYesterday, end: startOfToday };
+      case "3d":
+        return {
+          start: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2).getTime(),
+          end: Infinity,
+        };
+      case "7d":
+        return {
+          start: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime(),
+          end: Infinity,
+        };
+      case "30d":
+        return {
+          start: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29).getTime(),
+          end: Infinity,
+        };
+      case "since_yesterday":
+      default:
+        return { start: startOfYesterday, end: Infinity };
+    }
+  }
+
+  function applyRecentRange(rangeKey) {
+    activeRecentRange = rangeKey || "since_yesterday";
+    recentTabs.forEach(function (tab) {
+      const isActive = tab.dataset.range === activeRecentRange;
+      tab.classList.toggle("active", isActive);
+      tab.setAttribute("aria-selected", isActive ? "true" : "false");
+    });
+    if (recentRangeSelect && recentRangeSelect.value !== activeRecentRange) {
+      recentRangeSelect.value = activeRecentRange;
+    }
+
+    const bounds = getRecentRangeBounds(activeRecentRange, new Date());
+    let visible = 0;
+
+    recentRows.forEach(function (row) {
+      const tsRaw = row.dataset.ts || "";
+      const ts = tsRaw ? Date.parse(tsRaw) : NaN;
+      const show = !Number.isNaN(ts) && ts >= bounds.start && ts < bounds.end;
+      row.style.display = show ? "" : "none";
+      if (show) visible += 1;
+    });
+
+    if (recentTable) {
+      recentTable.style.display = visible > 0 ? "" : "none";
+    }
+    if (recentEmptyMsg) {
+      recentEmptyMsg.style.display = visible === 0 ? "block" : "none";
+    }
+  }
+
+  function setRecentCollapsed(collapsed, persist) {
+    if (!recentPanel || !recentBody || !recentCollapseToggle) return;
+    recentPanel.classList.toggle("is-collapsed", collapsed);
+    recentBody.hidden = collapsed;
+    recentCollapseToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    const label = collapsed ? recentExpandLabel : recentCollapseLabel;
+    recentCollapseToggle.setAttribute("title", label);
+    recentCollapseToggle.setAttribute("aria-label", label);
+    if (persist) {
+      try { localStorage.setItem("nvfeed-recent-collapsed", collapsed ? "1" : "0"); } catch (_e) {}
+    }
+  }
+
+  recentTabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      applyRecentRange(tab.dataset.range || "since_yesterday");
+      if (recentPanel && recentPanel.classList.contains("is-collapsed")) {
+        setRecentCollapsed(false, true);
+      }
+    });
+  });
+
+  if (recentRangeSelect) {
+    recentRangeSelect.addEventListener("change", function () {
+      applyRecentRange(recentRangeSelect.value || "since_yesterday");
+      if (recentPanel && recentPanel.classList.contains("is-collapsed")) {
+        setRecentCollapsed(false, true);
+      }
+    });
+  }
+
+  if (recentCollapseToggle) {
+    recentCollapseToggle.addEventListener("click", function () {
+      const nextCollapsed = !(recentPanel && recentPanel.classList.contains("is-collapsed"));
+      setRecentCollapsed(nextCollapsed, true);
+    });
+  }
+
+  let initialCollapsed = false;
+  try {
+    initialCollapsed = localStorage.getItem("nvfeed-recent-collapsed") === "1";
+  } catch (_e) {}
+  setRecentCollapsed(initialCollapsed, false);
+  applyRecentRange(activeRecentRange);
 
   updateThemeButton();
   formatTimestamps();

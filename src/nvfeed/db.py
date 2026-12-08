@@ -477,6 +477,7 @@ class Database:
         *,
         pkg_ids: list[str] | None = None,
         category: str | None = None,
+        since: datetime | None = None,
         limit: int = 50,
     ) -> list[ReleaseEvent]:
         """List recent release events ordered newest-first."""
@@ -494,6 +495,9 @@ class Database:
         if category is not None:
             clauses.append("category = ?")
             params.append(category)
+        if since is not None:
+            clauses.append("detected_at >= ?")
+            params.append(_dt_to_str(since))
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         sql = (

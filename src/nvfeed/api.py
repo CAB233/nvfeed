@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -27,6 +27,8 @@ from nvfeed.settings import AppSettings
 CACHE_CONTROL_HEADER = "public, max-age=60"
 STATIC_CACHE_HEADER = "public, max-age=3600"
 STATIC_IMMUTABLE_CACHE_HEADER = "public, max-age=31536000, immutable"
+RECENT_EVENTS_WINDOW_DAYS = 31
+RECENT_EVENTS_LIMIT = 200
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -281,7 +283,11 @@ def create_app(
 
         packages = await current_db.list_packages()
         categories = await current_db.list_categories()
-        events = await current_db.list_release_events(limit=3)
+        recent_since = datetime.now(timezone.utc) - timedelta(days=RECENT_EVENTS_WINDOW_DAYS)
+        events = await current_db.list_release_events(
+            since=recent_since,
+            limit=RECENT_EVENTS_LIMIT,
+        )
 
         pkg_views = [
             {
@@ -299,12 +305,15 @@ def create_app(
             }
             for pkg in packages
         ]
+        pkg_by_id = {pkg.id: pkg for pkg in packages}
         event_views = [
             {
                 "id": ev.id,
                 "pkg_id": ev.pkg_id,
                 "pkg_name": ev.pkg_name,
                 "category": ev.category,
+                "tags": list(pkg_by_id[ev.pkg_id].tags) if ev.pkg_id in pkg_by_id else [],
+                "homepage": pkg_by_id[ev.pkg_id].homepage if ev.pkg_id in pkg_by_id else None,
                 "old_version": ev.old_version,
                 "new_version": ev.new_version,
                 "url": ev.url,

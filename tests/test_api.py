@@ -270,7 +270,19 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert 'id="lang-toggle"' not in html
     assert "subscribe_atom" not in html
     assert html.index('id="recent-releases"') < html.index('id="all-packages"')
-    assert html.count('class="recent-row"') == 3
+    assert 'id="recent-range-tabs"' in html
+    assert 'id="recent-range-select"' in html
+    assert '<option value="since_yesterday" selected>' in html
+    assert 'id="recent-collapse-toggle"' in html
+    assert 'id="recent-body"' in html
+    assert (
+        'class="range-tab active" role="tab" aria-selected="true" data-range="since_yesterday"'
+        in html
+    )
+    for range_key in ("since_yesterday", "today", "yesterday", "3d", "7d", "30d"):
+        assert f'data-range="{range_key}"' in html
+    assert "Since Yesterday" in html
+    assert "Last 30 Days" in html
 
     # Icon-only controls grouped together on the right (RSS + Docs + Theme), modal, favicon, sticky footer
     assert 'id="atom-link"' in html
@@ -283,6 +295,12 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert "/static/style.css?v=" in html
     assert "/static/app.js?v=" in html
     assert "Recent Updates" in html
+    assert 'href="https://github.com/microsoft/vscode/releases/tag/1.96.2" target="_blank" rel="noopener noreferrer">1.96.2</a>' in html
+    recent_section = html[html.index('id="recent-releases"') : html.index('id="all-packages"')]
+    assert "<th>Category / Tags</th>" in recent_section
+    assert '<span class="tag-pill">#editor</span>' in recent_section
+    assert 'href="https://code.visualstudio.com/"' in recent_section
+    assert ">Release<" not in html
     assert "Checked At" in html
     assert "Updated At" not in html
     # caddy has never succeeded (updated_at is None) but was checked at 10:10Z
@@ -321,8 +339,13 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
 
         if asset_name == "style.css":
             assert "margin-top: auto;" in asset_resp.text
+            assert ".range-tabs" in asset_resp.text
+            assert ".range-select" in asset_resp.text
         elif asset_name == "app.js":
             assert 'el.setAttribute("title", ts)' not in asset_resp.text
+            assert "applyRecentRange" in asset_resp.text
+            assert "recent-range-select" in asset_resp.text
+            assert "nvfeed-recent-collapsed" in asset_resp.text
 
     missing_static = await client.get("/static/missing.css")
     assert missing_static.status_code == 404
@@ -334,6 +357,12 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     zh_html = zh_resp.text
     assert '<html lang="zh-CN">' in zh_html
     assert "最近更新" in zh_html
+    assert "昨天至今" in zh_html
+    assert "今天" in zh_html
+    assert "昨天" in zh_html
+    assert "近三天" in zh_html
+    assert "最近一周" in zh_html
+    assert "近30天" in zh_html
     assert "检查时间" in zh_html
     assert "更新时间" not in zh_html
     assert "全部软件包" in zh_html
@@ -357,6 +386,67 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert "cdn." not in lowered
     assert "unpkg.com" not in lowered
     assert "jsdelivr" not in lowered
+
+
+@pytest.mark.asyncio
+async def test_dashboard_recent_events_window(tmp_path: Path) -> None:
+    db = Database(tmp_path / "nvfeed.db")
+    await db.init()
+    try:
+        cfg = MergedPackageConfig(
+            id="demo",
+            name="Demo",
+            source="github",
+            category="dev",
+            homepage=None,
+            tags=[],
+            interval_seconds=3600,
+            notify_groups=[],
+        )
+        await db.sync_packages({"demo": cfg})
+
+        now = datetime.now(timezone.utc)
+        old_ts = now - timedelta(days=45)
+        versions = [
+            ("0.0.1", old_ts - timedelta(days=1)),
+            ("0.1.0", old_ts),
+            ("0.2.0", now - timedelta(days=25)),
+            ("0.3.0", now - timedelta(days=10)),
+            ("0.4.0", now - timedelta(days=2)),
+            ("0.5.0", now - timedelta(hours=1)),
+        ]
+        for ver, ts in versions:
+            await db.record_check_result(
+                CheckResult(pkg_id="demo", ok=True, version=ver, checked_at=ts),
+                cfg,
+                notify_on_init=True,
+                failure_alert_threshold=3,
+            )
+
+        settings = AppSettings(
+            server=ServerSettings(site_title="Window Test", base_url="http://testserver")
+        )
+        app = create_app(db=db, settings=settings)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+            resp = await client.get("/")
+            assert resp.status_code == 200
+            html = resp.text
+            # 4 events within 31 days are rendered (not capped at 3); 45-day-old events are excluded
+            assert html.count('class="recent-row"') == 4
+            assert ">0.5.0<" in html
+            assert ">0.4.0<" in html
+            assert ">0.3.0<" in html
+            assert ">0.2.0<" in html
+            assert ">0.0.1<" not in html
+
+            # Atom feed still includes all 6 events regardless of dashboard window
+            atom_resp = await client.get("/feeds/atom.xml")
+            assert atom_resp.status_code == 200
+            root = ET.fromstring(atom_resp.text)
+            assert len(root.findall(f"{{{ATOM_NS}}}entry")) == 6
+    finally:
+        await db.close()
 
 
 @pytest.mark.asyncio

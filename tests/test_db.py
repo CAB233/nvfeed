@@ -370,6 +370,8 @@ async def test_queries_stats_and_notifications_idempotency(tmp_path: Path) -> No
         assert await db.get_release_event(99999) is None
         assert await db.list_release_events(pkg_ids=[]) == []
         assert [e.id for e in await db.list_release_events(category="dev")] == [ev_a.id]
+        assert [e.id for e in await db.list_release_events(since=t0)] == [ev_a.id]
+        assert await db.list_release_events(since=t0 + timedelta(seconds=1)) == []
 
         # Notification idempotency & retry lifecycle
         log_id_1 = await db.enqueue_notification(
