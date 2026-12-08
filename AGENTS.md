@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`nvfeed`：基于 `nvchecker` 的自托管软件版本订阅服务，提供只读 JSON / Atom / Shields.io Badge / Web 看板与 Apprise 推送。
+`nvfeed`：基于 `nvchecker` 的自托管软件版本订阅服务，提供只读 JSON / Atom / Web 看板与 Apprise 推送。
 
 ## 核心约束
 

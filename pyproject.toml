@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "nvfeed"
 version = "0.3.1"
-description = "Self-hosted software release monitor providing Atom feeds, JSON APIs, Shields.io badges, and Apprise notifications powered by nvchecker"
+description = "Self-hosted software release monitor providing Atom feeds, JSON APIs, and Apprise notifications powered by nvchecker"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi",

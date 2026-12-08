@@ -36,13 +36,6 @@ STATIC_ASSET_MEDIA_TYPES: dict[str, str] = {
     "favicon.svg": "image/svg+xml",
 }
 
-BADGE_COLORS: dict[str, str] = {
-    "ok": "brightgreen",
-    "stale": "yellow",
-    "error": "red",
-    "pending": "lightgrey",
-}
-
 
 @dataclass(frozen=True)
 class _StaticAsset:
@@ -383,7 +376,6 @@ def create_app(
                     "updated_at": _dt_iso(pkg.updated_at),
                     "checked_at": _dt_iso(pkg.checked_at),
                     "json_url": f"{base}/v1/pkg/{quote(pkg.id, safe='')}.json",
-                    "badge_url": f"{base}/v1/badges/{quote(pkg.id, safe='')}.json",
                 }
                 for pkg in packages
             ],
@@ -409,20 +401,6 @@ def create_app(
             "schema_version": 1,
             "count": len(packages),
             "packages": {pkg.id: _serialize_package(pkg) for pkg in packages},
-        }
-        return _json_response(request, payload)
-
-    @app.api_route("/v1/badges/{pkg_id}.json", methods=["GET", "HEAD"])
-    async def get_badge_json(pkg_id: str, request: Request) -> Response:
-        current_db: Database = request.app.state.db
-        pkg = await current_db.get_package(pkg_id)
-        if pkg is None:
-            raise HTTPException(status_code=404, detail=f"Package '{pkg_id}' not found")
-        payload = {
-            "schemaVersion": 1,
-            "label": pkg.name,
-            "message": pkg.version or "unknown",
-            "color": BADGE_COLORS.get(pkg.status, "lightgrey"),
         }
         return _json_response(request, payload)
 

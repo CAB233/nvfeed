@@ -237,7 +237,6 @@
               <td>
                 <div class="btn-group">
                   <button type="button" class="btn copy-btn" data-path="/v1/pkg/{{ pkg.id | urlencode }}.json">JSON</button>
-                  <button type="button" class="btn copy-btn" data-path="/v1/badges/{{ pkg.id | urlencode }}.json">Badge</button>
                   <button type="button" class="btn copy-btn" data-path="/feeds/sub.xml?ids={{ pkg.id | urlencode }}">RSS</button>
                 </div>
               </td>
@@ -279,7 +278,7 @@
           <li><strong>{{ t.nav_json_all }}</strong> — {{ t.docs_btn_all }}</li>
           <li><strong>{{ t.nav_json_index }}</strong> — {{ t.docs_btn_index }}</li>
           <li><strong>{{ t.nav_atom }}</strong> — {{ t.docs_btn_atom }}</li>
-          <li><code>JSON</code> / <code>Badge</code> / <code>RSS</code> — {{ t.docs_btn_row }}</li>
+          <li><code>JSON</code> / <code>RSS</code> — {{ t.docs_btn_row }}</li>
           <li><strong>{{ t.docs_btn_check_label }}</strong> — {{ t.docs_btn_check }}</li>
         </ul>
 
@@ -308,10 +307,6 @@
             <tr>
               <td><code>/v1/sub.json</code></td>
               <td>{{ t.docs_api_sub }}</td>
-            </tr>
-            <tr>
-              <td><code>/v1/badges/{id}.json</code></td>
-              <td>{{ t.docs_api_badge }}</td>
             </tr>
             <tr>
               <td><code>/feeds/atom.xml</code></td>

@@ -203,7 +203,6 @@ async def test_strictly_readonly_rejects_mutations(api_env) -> None:
         "/v1/index.json",
         "/v1/pkg/vscode.json",
         "/v1/sub.json",
-        "/v1/badges/vscode.json",
         "/feeds/atom.xml",
     ]
     for path in paths:
@@ -258,6 +257,7 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert "/v1/index.json" in html
     assert "/feeds/atom.xml" in html
     assert "/feeds/all.xml" not in html
+    assert "/v1/badges/" not in html
     assert 'href="/health"' not in html
 
     # Layout: no Read-Only badge, no overview stats grid, no lang toggle, no duplicate Atom button
@@ -406,7 +406,10 @@ async def test_pkg_all_and_index_json_schemas(api_env) -> None:
     assert set(index_data["categories"]) == {"dev", "python", "infra"}
     by_id = {item["id"]: item for item in index_data["packages"]}
     assert by_id["vscode"]["json_url"] == "http://testserver/v1/pkg/vscode.json"
-    assert by_id["vscode"]["badge_url"] == "http://testserver/v1/badges/vscode.json"
+    assert "badge_url" not in by_id["vscode"]
+
+    badge_removed = await client.get("/v1/badges/vscode.json")
+    assert badge_removed.status_code == 404
 
 
 @pytest.mark.asyncio
@@ -437,30 +440,6 @@ async def test_sub_json_filtering(api_env) -> None:
 
 
 @pytest.mark.asyncio
-async def test_shields_badges(api_env) -> None:
-    _app, client = api_env
-
-    cases = [
-        ("vscode", "Visual Studio Code", "1.96.2", "brightgreen"),
-        ("uv", "uv", "0.5.10", "yellow"),
-        ("caddy", "Caddy", "unknown", "red"),
-        ("neovim", "Neovim", "unknown", "lightgrey"),
-    ]
-    for pkg_id, label, message, color in cases:
-        resp = await client.get(f"/v1/badges/{pkg_id}.json")
-        assert resp.status_code == 200
-        assert resp.json() == {
-            "schemaVersion": 1,
-            "label": label,
-            "message": message,
-            "color": color,
-        }
-
-    missing = await client.get("/v1/badges/missing.json")
-    assert missing.status_code == 404
-
-
-@pytest.mark.asyncio
 async def test_etag_and_304_not_modified(api_env) -> None:
     _app, client = api_env
     endpoints = [
@@ -468,7 +447,6 @@ async def test_etag_and_304_not_modified(api_env) -> None:
         "/v1/all.json",
         "/v1/index.json",
         "/v1/sub.json?ids=vscode",
-        "/v1/badges/vscode.json",
     ]
     for endpoint in endpoints:
         first = await client.get(endpoint)
