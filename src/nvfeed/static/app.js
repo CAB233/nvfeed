@@ -39,7 +39,6 @@
   const selectAll = document.getElementById("select-all-visible");
   const subBuilder = document.getElementById("sub-builder");
   const subCountEl = document.getElementById("sub-selected-count");
-  const subFormatLabel = document.getElementById("sub-format-label");
   const subUrlCode = document.getElementById("sub-url");
   const copySubUrl = document.getElementById("copy-sub-url");
   const clearSelection = document.getElementById("clear-selection");
@@ -270,7 +269,6 @@
       ? (origin + "/feeds/sub.xml?ids=" + joined)
       : (origin + "/v1/sub.json?ids=" + joined);
     if (subCountEl) subCountEl.textContent = formatSelectedCount(selected.length);
-    if (subFormatLabel) subFormatLabel.textContent = isRss ? "RSS:" : "JSON:";
     if (subUrlCode) subUrlCode.textContent = url;
     subBuilder.classList.add("active");
   }

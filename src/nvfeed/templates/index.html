@@ -50,12 +50,13 @@
       </div>
 
       <div class="header-actions">
-        <nav class="quick-links" aria-label="API endpoints">
-          <a class="chip-link" href="/v1/all.json">{{ t.nav_json_all }}</a>
-          <a class="chip-link" href="/v1/index.json">{{ t.nav_json_index }}</a>
-        </nav>
-
         <div class="controls">
+          <a class="icon-btn" id="json-all-link" href="/v1/all.json" title="{{ t.nav_json_all }}" aria-label="{{ t.nav_json_all }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"></path>
+              <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"></path>
+            </svg>
+          </a>
           <a class="icon-btn" id="atom-link" href="/feeds/atom.xml" title="{{ t.nav_atom }}" aria-label="{{ t.nav_atom }}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M4 11a9 9 0 0 1 9 9"></path>
@@ -230,24 +231,35 @@
 
       <div class="sub-builder" id="sub-builder">
         <strong id="sub-selected-count"></strong>
-        <span id="sub-format-label">JSON:</span>
-        <code id="sub-url"></code>
-        <button
-          type="button"
-          class="icon-btn copy-icon-btn"
-          id="copy-sub-url"
-          title="{{ t.copy_endpoint_json }}"
-          aria-label="{{ t.copy_endpoint_json }}"
-        >
-          <svg class="copy-icon-default" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-          </svg>
-          <svg class="copy-icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M20 6 9 17l-5-5"></path>
-          </svg>
-        </button>
-        <button type="button" class="btn" id="clear-selection">{{ t.clear }}</button>
+        <div class="sub-actions">
+          <code id="sub-url"></code>
+          <button
+            type="button"
+            class="icon-btn copy-icon-btn"
+            id="copy-sub-url"
+            title="{{ t.copy_endpoint_json }}"
+            aria-label="{{ t.copy_endpoint_json }}"
+          >
+            <svg class="copy-icon-default" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <svg class="copy-icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 6 9 17l-5-5"></path>
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="icon-btn sub-icon-btn"
+            id="clear-selection"
+            title="{{ t.clear_selection }}"
+            aria-label="{{ t.clear_selection }}"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
       </div>
 
       <div class="table-wrap">
@@ -383,15 +395,14 @@
         <ul class="docs-list">
           <li>
             <span class="docs-sample-slot">
-              <span class="chip-link docs-sample">{{ t.nav_json_all }}</span>
+              <span class="icon-btn docs-sample" title="{{ t.nav_json_all }}" aria-label="{{ t.nav_json_all }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1"></path>
+                  <path d="M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"></path>
+                </svg>
+              </span>
             </span>
             <span class="docs-desc">{{ t.docs_btn_all }}</span>
-          </li>
-          <li>
-            <span class="docs-sample-slot">
-              <span class="chip-link docs-sample">{{ t.nav_json_index }}</span>
-            </span>
-            <span class="docs-desc">{{ t.docs_btn_index }}</span>
           </li>
           <li>
             <span class="docs-sample-slot">

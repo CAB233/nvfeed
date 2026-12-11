@@ -13,7 +13,7 @@ import pytest_asyncio
 from nvfeed.api import create_app
 from nvfeed.db import Database
 from nvfeed.feeds import ATOM_NS
-from nvfeed.i18n import format_pkg_count
+from nvfeed.i18n import DASHBOARD_I18N, format_pkg_count
 from nvfeed.models import CheckResult, MergedPackageConfig
 from nvfeed.settings import AppSettings, ServerSettings
 
@@ -289,9 +289,14 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert 'class="search-clear-btn"' in html
     assert 'title="Clear search"' in html
     assert 'aria-label="Clear search"' in html
-    assert 'id="sub-format-label"' in html
+    assert 'id="sub-format-label"' not in html
     assert 'id="sub-url"' in html
+    assert 'class="sub-actions"' in html
     assert 'id="copy-sub-url"' in html
+    assert 'id="clear-selection"' in html
+    assert 'title="Clear"' in html
+    assert 'aria-label="Clear"' in html
+    assert "built-in method" not in html
     assert 'id="sub-rss-url"' not in html
     assert 'id="sub-json-url"' not in html
     assert 'id="copy-sub-rss"' not in html
@@ -330,8 +335,12 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert 'id="atom-link"' in html
     assert 'id="docs-toggle"' in html
     assert 'id="docs-modal"' in html
-    assert html.index('class="quick-links"') < html.index('class="controls"')
-    assert html.index('class="controls"') < html.index('id="atom-link"') < html.index('id="docs-toggle"') < html.index('id="theme-toggle"')
+    assert 'id="json-all-link"' in html
+    assert 'href="/v1/all.json"' in html
+    assert 'class="quick-links"' not in html
+    assert "chip-link" not in html
+    assert "JSON Index" not in html
+    assert html.index('class="controls"') < html.index('id="json-all-link"') < html.index('id="atom-link"') < html.index('id="docs-toggle"') < html.index('id="theme-toggle"')
     assert 'rel="icon" type="image/png" href="/static/favicon-96x96.png?v=' in html
     assert 'sizes="96x96"' in html
     assert 'rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=' in html
@@ -379,7 +388,26 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert 'class="copy-icon-check"' in packages_table
     assert ">JSON</button>" not in packages_table
     assert ">RSS</button>" not in packages_table
-    assert 'class="icon-btn copy-icon-btn"\n          id="copy-sub-url"' in packages_section
+    sub_builder_section = packages_section[
+        packages_section.index('id="sub-builder"') : packages_section.index('class="table-wrap"')
+    ]
+    sub_actions_section = sub_builder_section[
+        sub_builder_section.index('class="sub-actions"') :
+    ]
+    assert 'id="sub-format-label"' not in sub_builder_section
+    assert '<code id="sub-url"></code>' in sub_actions_section
+    assert 'class="icon-btn copy-icon-btn"' in sub_actions_section
+    assert 'id="copy-sub-url"' in sub_actions_section
+    assert 'class="icon-btn sub-icon-btn"' in sub_actions_section
+    assert 'id="clear-selection"' in sub_actions_section
+    assert 'title="Clear"' in sub_actions_section
+    assert 'aria-label="Clear"' in sub_actions_section
+    assert ">Clear</button>" not in sub_actions_section
+    assert (
+        sub_actions_section.index('id="sub-url"')
+        < sub_actions_section.index('id="copy-sub-url"')
+        < sub_actions_section.index('id="clear-selection"')
+    )
     assert 'class="icon-btn docs-sample copy-icon-btn"' in docs_section
     assert 'href="https://code.visualstudio.com/"' in recent_section
     assert ">Release<" not in html
@@ -430,6 +458,8 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
             assert ".format-control" not in asset_resp.text
             assert ".toolbar-label" not in asset_resp.text
             assert ".copy-icon-btn" in asset_resp.text
+            assert ".sub-icon-btn" in asset_resp.text
+            assert ".sub-actions" in asset_resp.text
             assert ".search-box" in asset_resp.text
             assert ".search-clear-btn" in asset_resp.text
             assert "-webkit-search-cancel-button" in asset_resp.text
@@ -439,6 +469,8 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
             assert "format-tabs" in asset_resp.text
             assert "format-select" not in asset_resp.text
             assert "applySubscriptionFormat" in asset_resp.text
+            assert "sub-format-label" not in asset_resp.text
+            assert "subFormatLabel" not in asset_resp.text
             assert "search-clear" in asset_resp.text
             assert "updateSearchClear" in asset_resp.text
             assert "copy-icon-btn" in asset_resp.text
@@ -492,6 +524,11 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert "标签 JSON 订阅" in zh_html
     assert 'title="清空搜索"' in zh_html
     assert 'aria-label="清空搜索"' in zh_html
+    assert 'id="clear-selection"' in zh_html
+    assert 'title="清空"' in zh_html
+    assert 'aria-label="清空"' in zh_html
+    assert ">清空</button>" not in zh_html
+    assert "built-in method" not in zh_html
     assert "全部标签" not in zh_html
     assert "分类" not in zh_html
     zh_footer = zh_html[zh_html.index('<footer class="footer">') : zh_html.index('</footer>')]
@@ -838,3 +875,12 @@ def test_format_pkg_count_singular_plural_and_zh() -> None:
     assert format_pkg_count("zh", 0) == "正在追踪 0 个项目的版本更新"
     assert format_pkg_count("zh", 1) == "正在追踪 1 个项目的版本更新"
     assert format_pkg_count("zh", 4) == "正在追踪 4 个项目的版本更新"
+
+
+def test_dashboard_i18n_keys_do_not_collide_with_dict_attributes() -> None:
+    dict_attrs = set(dir(dict))
+    en_keys = set(DASHBOARD_I18N["en"].keys())
+    for lang, mapping in DASHBOARD_I18N.items():
+        collisions = set(mapping.keys()) & dict_attrs
+        assert collisions == set(), f"i18n keys for '{lang}' collide with dict attrs: {collisions}"
+        assert set(mapping.keys()) == en_keys
