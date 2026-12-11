@@ -88,7 +88,6 @@ class DefaultsSettings(BaseModel):
     """Default package check and notification behavior."""
 
     interval: str = "6h"
-    category: str = "uncategorized"
     notify: list[str] = Field(default_factory=lambda: ["default"])
     notify_on_init: bool = False
     failure_alert_threshold: int = 3

@@ -100,12 +100,13 @@ def render_atom_feed(
         ET.SubElement(entry, _atom_tag("published")).text = ts
         ET.SubElement(entry, _atom_tag("updated")).text = ts
 
-        if event.category:
-            ET.SubElement(
-                entry,
-                _atom_tag("category"),
-                {"term": event.category},
-            )
+        for tag in event.tags:
+            if tag:
+                ET.SubElement(
+                    entry,
+                    _atom_tag("category"),
+                    {"term": tag},
+                )
 
         if event.old_version:
             summary_text = (

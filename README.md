@@ -50,7 +50,6 @@
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `interval` | `"6h"` | 正常情况下的周期检查间隔（时长） |
-| `category` | `"uncategorized"` | 默认分类，用于看板筛选、`/v1/sub.json` 与 `/feeds/category/{category}.xml` |
 | `notify` | `["default"]` | 检测到新版本时推送的 `[notify.groups]` 分组名列表 |
 | `notify_on_init` | `false` | 软件包首次获取版本时是否记录发布事件并发送通知 |
 | `failure_alert_threshold` | `3` | 连续失败告警阈值（`>= 1`）：失败期间保留上次有效版本并按 `5m, 10m, 20m...`（上限为 `interval`）指数退避重试；未达阈值时状态为 `stale`，达到阈值时转为 `error` 并向 `health` 分组发送一次告警 |
@@ -74,9 +73,8 @@
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `name` | 包 `<id>` | 展示名称（看板、JSON API、Atom） |
-| `category` | 继承 `[defaults].category` | 覆盖该包分类 |
 | `homepage` | 无 | 项目主页链接，显示在看板与 `/v1/pkg/{id}.json` |
-| `tags` | `[]` | 标签列表，用于看板搜索与 `/v1/sub.json?tag=...` 筛选 |
+| `tags` | `[]` | 标签列表，用于看板搜索、`/v1/sub.json?tag=...` 与 `/feeds/tag/{tag}.xml` |
 | `interval` | 继承 `[defaults].interval` | 覆盖该包检查间隔（时长） |
 | `notify` | 继承 `[defaults].notify` | 覆盖通知分组列表；设为 `[]` 可关闭该包更新推送 |
 
@@ -125,14 +123,14 @@ services:
 
 | 路径 | 格式 | 说明 |
 | --- | --- | --- |
-| `/` | HTML | 只读看板（本地搜索、分类/状态筛选、复制订阅链接） |
+| `/` | HTML | 只读看板（本地搜索、标签/状态筛选、复制订阅链接） |
 | `/v1/pkg/{pkg_id}.json` | JSON | 单包扁平版本信息（顶层含 `version` 字段） |
 | `/v1/all.json` | JSON | 全量包字典 |
-| `/v1/index.json` | JSON | 站点信息、状态统计与分类/包索引 |
-| `/v1/sub.json` | JSON | 条件订阅，支持 `ids=a,b`、`category=`、`tag=`、`status=` |
+| `/v1/index.json` | JSON | 站点信息、状态统计与标签/包索引 |
+| `/v1/sub.json` | JSON | 按 `?ids=`、`?tag=`、`?status=` 条件筛选订阅 |
 | `/feeds/atom.xml` | Atom 1.0 | 全部包最近 50 条发布事件 |
-| `/feeds/category/{category}.xml` | Atom 1.0 | 按分类过滤的 Atom 订阅 |
-| `/feeds/sub.xml?ids=a,b` | Atom 1.0 | 按指定包过滤的 Atom 订阅 |
+| `/feeds/tag/{tag}.xml` | Atom 1.0 | 按标签过滤的 Atom 订阅 |
+| `/feeds/sub.xml` | Atom 1.0 | 按 `?ids=` 条件筛选的 Atom 订阅（多个包 ID 用逗号分隔） |
 
 ```bash
 curl -s http://localhost:8000/v1/pkg/vscode.json | jq -r '.version'

@@ -13,6 +13,7 @@ import pytest_asyncio
 from nvfeed.api import create_app
 from nvfeed.db import Database
 from nvfeed.feeds import ATOM_NS
+from nvfeed.i18n import format_pkg_count
 from nvfeed.models import CheckResult, MergedPackageConfig
 from nvfeed.settings import AppSettings, ServerSettings
 
@@ -27,7 +28,6 @@ async def api_env(tmp_path: Path):
             id="vscode",
             name="Visual Studio Code",
             source="github",
-            category="dev",
             homepage="https://code.visualstudio.com/",
             tags=["editor", "ide"],
             interval_seconds=3600,
@@ -37,7 +37,6 @@ async def api_env(tmp_path: Path):
             id="uv",
             name="uv",
             source="pypi",
-            category="python",
             homepage="https://docs.astral.sh/uv/",
             tags=["cli", "packaging"],
             interval_seconds=3600,
@@ -47,7 +46,6 @@ async def api_env(tmp_path: Path):
             id="caddy",
             name="Caddy",
             source="github",
-            category="infra",
             homepage="https://caddyserver.com/",
             tags=["web", "cli"],
             interval_seconds=3600,
@@ -57,7 +55,6 @@ async def api_env(tmp_path: Path):
             id="neovim",
             name="Neovim",
             source="github",
-            category="dev",
             homepage=None,
             tags=["editor"],
             interval_seconds=3600,
@@ -204,6 +201,7 @@ async def test_strictly_readonly_rejects_mutations(api_env) -> None:
         "/v1/pkg/vscode.json",
         "/v1/sub.json",
         "/feeds/atom.xml",
+        "/feeds/tag/cli.xml",
     ]
     for path in paths:
         head_resp = await client.head(path)
@@ -233,7 +231,6 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
             id="neovim",
             name="Neovim",
             source="github",
-            category="dev",
             homepage=None,
             tags=["editor"],
             interval_seconds=3600,
@@ -263,7 +260,44 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     # Layout: no Read-Only badge, no overview stats grid, no lang toggle, no duplicate Atom button
     assert "Read-Only" not in html
     assert "stats-grid" not in html
+    assert 'id="format-tabs"' in html
+    assert 'class="format-tabs" id="format-tabs" role="group" aria-label="Format"' in html
+    assert (
+        '<button type="button" class="format-tab active" data-format="json" aria-pressed="true">JSON</button>'
+        in html
+    )
+    assert (
+        '<button type="button" class="format-tab" data-format="rss" aria-pressed="false">RSS</button>'
+        in html
+    )
+    assert 'id="format-select"' not in html
+    assert 'class="format-control"' not in html
+    assert 'class="toolbar-label"' not in html
+    assert 'id="tag-filter"' not in html
+    assert 'id="category-filter"' not in html
     assert 'id="status-filter"' in html
+    assert 'class="search-box"' in html
+    assert 'id="search-clear"' in html
+    assert 'class="search-clear-btn"' in html
+    assert 'title="Clear search"' in html
+    assert 'aria-label="Clear search"' in html
+    assert 'id="sub-format-label"' in html
+    assert 'id="sub-url"' in html
+    assert 'id="copy-sub-url"' in html
+    assert 'id="sub-rss-url"' not in html
+    assert 'id="sub-json-url"' not in html
+    assert 'id="copy-sub-rss"' not in html
+    assert 'id="copy-sub-json"' not in html
+    assert 'data-tag-json-title="Tag JSON subscription"' in html
+    assert 'data-tag-feed-title="Tag Atom feed"' in html
+    assert 'data-copy-endpoint-json="Copy JSON URL"' in html
+    assert 'data-copy-endpoint-rss="Copy RSS URL"' in html
+    assert "cat-pill" not in html
+    assert "/feeds/category/" not in html
+    assert "/feeds/tag/{tag}.xml" in html
+    assert "<code>/feeds/sub.xml</code>" in html
+    assert "data-tags=" not in html
+    assert "data-category=" not in html
     assert "js-status-badge" in html
     assert "rate limited" not in html
     assert 'el.setAttribute("title", ts)' not in html
@@ -297,8 +331,41 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert "Recent Updates" in html
     assert 'href="https://github.com/microsoft/vscode/releases/tag/1.96.2" target="_blank" rel="noopener noreferrer">1.96.2</a>' in html
     recent_section = html[html.index('id="recent-releases"') : html.index('id="all-packages"')]
-    assert "<th>Category / Tags</th>" in recent_section
-    assert '<span class="tag-pill">#editor</span>' in recent_section
+    packages_section = html[html.index('id="all-packages"') : html.index('<footer class="footer">')]
+    packages_table = packages_section[packages_section.index('id="packages-table"') :]
+    footer_section = html[html.index('<footer class="footer">') : html.index('</footer>')]
+    docs_section = html[html.index('id="docs-modal"') :]
+    assert "<th>Tags</th>" in recent_section
+    assert "Category" not in html
+    assert 'id="format-tabs"' in packages_section[: packages_section.index('class="toolbar"')]
+    assert 'id="visible-count"' not in html
+    assert 'id="tracked-count"' not in packages_section
+    assert 'class="footer-credit"' in footer_section
+    assert (
+        '<span class="count-note footer-count" id="tracked-count">'
+        "Tracking releases for 4 projects</span>"
+        in footer_section
+    )
+    assert footer_section.index('id="tracked-count"') < footer_section.index(
+        'class="footer-credit"'
+    )
+    for section in (recent_section, packages_section):
+        assert 'class="tag-pill"' in section
+        assert 'href="/v1/sub.json?tag=editor"' in section
+        assert 'data-json-path="/v1/sub.json?tag=editor"' in section
+        assert 'data-rss-path="/feeds/tag/editor.xml"' in section
+        assert 'title="Tag JSON subscription"' in section
+        assert ">#editor</a>" in section
+    assert 'class="icon-btn copy-btn copy-icon-btn"' in packages_table
+    assert 'data-json-path="/v1/pkg/vscode.json"' in packages_table
+    assert 'data-rss-path="/feeds/sub.xml?ids=vscode"' in packages_table
+    assert 'data-path="/v1/pkg/vscode.json"' in packages_table
+    assert 'class="copy-icon-default"' in packages_table
+    assert 'class="copy-icon-check"' in packages_table
+    assert ">JSON</button>" not in packages_table
+    assert ">RSS</button>" not in packages_table
+    assert 'class="icon-btn copy-icon-btn"\n          id="copy-sub-url"' in packages_section
+    assert 'class="icon-btn docs-sample copy-icon-btn"' in docs_section
     assert 'href="https://code.visualstudio.com/"' in recent_section
     assert ">Release<" not in html
     assert "Checked At" in html
@@ -339,10 +406,32 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
 
         if asset_name == "style.css":
             assert "margin-top: auto;" in asset_resp.text
-            assert ".range-tabs" in asset_resp.text
+            assert ".range-tabs,\n.format-tabs" in asset_resp.text
+            assert ".range-tab,\n.format-tab" in asset_resp.text
             assert ".range-select" in asset_resp.text
+            assert ".footer-credit" in asset_resp.text
+            assert ".footer-count" in asset_resp.text
+            assert ".format-control" not in asset_resp.text
+            assert ".toolbar-label" not in asset_resp.text
+            assert ".copy-icon-btn" in asset_resp.text
+            assert ".search-box" in asset_resp.text
+            assert ".search-clear-btn" in asset_resp.text
+            assert "-webkit-search-cancel-button" in asset_resp.text
+            assert ".cat-pill" not in asset_resp.text
         elif asset_name == "app.js":
             assert 'el.setAttribute("title", ts)' not in asset_resp.text
+            assert "format-tabs" in asset_resp.text
+            assert "format-select" not in asset_resp.text
+            assert "applySubscriptionFormat" in asset_resp.text
+            assert "search-clear" in asset_resp.text
+            assert "updateSearchClear" in asset_resp.text
+            assert "copy-icon-btn" in asset_resp.text
+            assert "copy-sub-url" in asset_resp.text
+            assert "tag-filter" not in asset_resp.text
+            assert "category-filter" not in asset_resp.text
+            assert "visible-count" not in asset_resp.text
+            assert "formatPkgCount" not in asset_resp.text
+            assert "visibleCountEl" not in asset_resp.text
             assert "applyRecentRange" in asset_resp.text
             assert "recent-range-select" in asset_resp.text
             assert "nvfeed-recent-collapsed" in asset_resp.text
@@ -360,14 +449,39 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert "昨天至今" in zh_html
     assert "今天" in zh_html
     assert "昨天" in zh_html
-    assert "近三天" in zh_html
-    assert "最近一周" in zh_html
-    assert "近30天" in zh_html
+    assert "近 3 天" in zh_html
+    assert "近 7 天" in zh_html
+    assert "近 30 天" in zh_html
     assert "检查时间" in zh_html
     assert "更新时间" not in zh_html
     assert "全部软件包" in zh_html
-    assert "共 4 个软件包" in zh_html
-    assert "驱动" in zh_html
+    assert "<th>标签</th>" in zh_html
+    assert 'class="format-tabs" id="format-tabs" role="group" aria-label="订阅形式"' in zh_html
+    assert (
+        '<button type="button" class="format-tab active" data-format="json" aria-pressed="true">JSON</button>'
+        in zh_html
+    )
+    assert (
+        '<button type="button" class="format-tab" data-format="rss" aria-pressed="false">RSS</button>'
+        in zh_html
+    )
+    assert 'id="format-select"' not in zh_html
+    assert "订阅形式：" not in zh_html
+    assert "复制 JSON 链接" in zh_html
+    assert "标签 JSON 订阅" in zh_html
+    assert 'title="清空搜索"' in zh_html
+    assert 'aria-label="清空搜索"' in zh_html
+    assert "全部标签" not in zh_html
+    assert "分类" not in zh_html
+    zh_footer = zh_html[zh_html.index('<footer class="footer">') : zh_html.index('</footer>')]
+    assert 'id="visible-count"' not in zh_html
+    assert (
+        '<span class="count-note footer-count" id="tracked-count">'
+        "正在追踪 4 个项目的版本更新</span>"
+        in zh_footer
+    )
+    assert zh_footer.index('id="tracked-count"') < zh_footer.index('class="footer-credit"')
+    assert "驱动" in zh_footer
     assert "Recent Updates" not in zh_html
 
     en_pref_resp = await client.get("/", headers={"Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8"})
@@ -397,7 +511,6 @@ async def test_dashboard_recent_events_window(tmp_path: Path) -> None:
             id="demo",
             name="Demo",
             source="github",
-            category="dev",
             homepage=None,
             tags=[],
             interval_seconds=3600,
@@ -456,6 +569,7 @@ async def test_pkg_all_and_index_json_schemas(api_env) -> None:
     pkg_resp = await client.get("/v1/pkg/vscode.json")
     assert pkg_resp.status_code == 200
     pkg_data = pkg_resp.json()
+    assert "category" not in pkg_data
     assert pkg_data == {
         "schema_version": 1,
         "id": "vscode",
@@ -463,7 +577,6 @@ async def test_pkg_all_and_index_json_schemas(api_env) -> None:
         "version": "1.96.2",
         "raw_version": "v1.96.2",
         "source": "github",
-        "category": "dev",
         "tags": ["editor", "ide"],
         "homepage": "https://code.visualstudio.com/",
         "url": "https://github.com/microsoft/vscode/releases/tag/1.96.2",
@@ -484,6 +597,7 @@ async def test_pkg_all_and_index_json_schemas(api_env) -> None:
     assert isinstance(all_data["generated_at"], str)
     assert set(all_data["packages"].keys()) == {"vscode", "uv", "caddy", "neovim"}
     assert all_data["packages"]["vscode"] == pkg_data
+    assert all("category" not in pkg for pkg in all_data["packages"].values())
     # Stale package keeps last known good version
     assert all_data["packages"]["uv"]["version"] == "0.5.10"
     assert all_data["packages"]["uv"]["status"] == "stale"
@@ -493,9 +607,12 @@ async def test_pkg_all_and_index_json_schemas(api_env) -> None:
     index_data = index_resp.json()
     assert index_data["schema_version"] == 1
     assert index_data["site_title"] == "Test nvfeed"
-    assert set(index_data["categories"]) == {"dev", "python", "infra"}
+    assert index_data["tags"] == ["cli", "editor", "ide", "packaging", "web"]
+    assert "categories" not in index_data
     by_id = {item["id"]: item for item in index_data["packages"]}
     assert by_id["vscode"]["json_url"] == "http://testserver/v1/pkg/vscode.json"
+    assert by_id["vscode"]["tags"] == ["editor", "ide"]
+    assert all("category" not in item for item in index_data["packages"])
     assert "badge_url" not in by_id["vscode"]
 
     badge_removed = await client.get("/v1/badges/vscode.json")
@@ -510,14 +627,20 @@ async def test_sub_json_filtering(api_env) -> None:
     assert r_ids.status_code == 200
     assert r_ids.json()["count"] == 2
     assert set(r_ids.json()["packages"].keys()) == {"vscode", "uv"}
-
-    r_cat = await client.get("/v1/sub.json?category=dev")
-    assert r_cat.status_code == 200
-    assert set(r_cat.json()["packages"].keys()) == {"vscode", "neovim"}
+    assert all("category" not in pkg for pkg in r_ids.json()["packages"].values())
 
     r_tag = await client.get("/v1/sub.json?tag=cli")
     assert r_tag.status_code == 200
-    assert set(r_tag.json()["packages"].keys()) == {"uv", "caddy"}
+    tag_pkgs = r_tag.json()["packages"]
+    assert set(tag_pkgs.keys()) == {"uv", "caddy"}
+    assert tag_pkgs["uv"]["version"] == "0.5.10"
+    assert tag_pkgs["uv"]["tags"] == ["cli", "packaging"]
+    assert all("category" not in pkg for pkg in tag_pkgs.values())
+
+    r_tag_partial = await client.get("/v1/sub.json?tag=c")
+    assert r_tag_partial.status_code == 200
+    assert r_tag_partial.json()["count"] == 0
+    assert r_tag_partial.json()["packages"] == {}
 
     r_status = await client.get("/v1/sub.json?status=error")
     assert r_status.status_code == 200
@@ -537,6 +660,7 @@ async def test_etag_and_304_not_modified(api_env) -> None:
         "/v1/all.json",
         "/v1/index.json",
         "/v1/sub.json?ids=vscode",
+        "/feeds/tag/cli.xml",
     ]
     for endpoint in endpoints:
         first = await client.get(endpoint)
@@ -565,18 +689,33 @@ async def test_atom_feeds_endpoints(api_env) -> None:
     title_tag = f"{{{ATOM_NS}}}title"
     updated_tag = f"{{{ATOM_NS}}}updated"
 
+    category_tag = f"{{{ATOM_NS}}}category"
+
     r_all = await client.get("/feeds/atom.xml")
     assert r_all.status_code == 200
     assert r_all.headers["content-type"] == "application/atom+xml; charset=utf-8"
     root_all = ET.fromstring(r_all.text)
     assert len(root_all.findall(entry_tag)) == 3
 
-    r_cat = await client.get("/feeds/category/python.xml")
-    assert r_cat.status_code == 200
-    root_cat = ET.fromstring(r_cat.text)
-    cat_entries = root_cat.findall(entry_tag)
-    assert len(cat_entries) == 1
-    assert cat_entries[0].findtext(title_tag) == "uv 0.5.10"
+    r_tag = await client.get("/feeds/tag/cli.xml")
+    assert r_tag.status_code == 200
+    assert r_tag.headers["content-type"] == "application/atom+xml; charset=utf-8"
+    root_tag = ET.fromstring(r_tag.text)
+    tag_entries = root_tag.findall(entry_tag)
+    assert len(tag_entries) == 1
+    assert tag_entries[0].findtext(title_tag) == "uv 0.5.10"
+    assert [el.attrib["term"] for el in tag_entries[0].findall(category_tag)] == [
+        "cli",
+        "packaging",
+    ]
+
+    r_tag_partial = await client.get("/feeds/tag/c.xml")
+    assert r_tag_partial.status_code == 200
+    root_tag_partial = ET.fromstring(r_tag_partial.text)
+    assert root_tag_partial.findall(entry_tag) == []
+
+    r_removed_cat = await client.get("/feeds/category/python.xml")
+    assert r_removed_cat.status_code == 404
 
     r_sub = await client.get("/feeds/sub.xml?ids=uv")
     assert r_sub.status_code == 200
@@ -615,3 +754,12 @@ async def test_hot_reloaded_settings_on_app_state(api_env) -> None:
     html_resp = await client.get("/")
     assert html_resp.status_code == 200
     assert "Reloaded Title" in html_resp.text
+
+
+def test_format_pkg_count_singular_plural_and_zh() -> None:
+    assert format_pkg_count("en", 0) == "Tracking releases for 0 projects"
+    assert format_pkg_count("en", 1) == "Tracking releases for 1 project"
+    assert format_pkg_count("en", 4) == "Tracking releases for 4 projects"
+    assert format_pkg_count("zh", 0) == "正在追踪 0 个项目的版本更新"
+    assert format_pkg_count("zh", 1) == "正在追踪 1 个项目的版本更新"
+    assert format_pkg_count("zh", 4) == "正在追踪 4 个项目的版本更新"

@@ -47,7 +47,7 @@ def test_render_atom_feed_with_events_and_timezones() -> None:
             id=1,
             pkg_id="vscode",
             pkg_name="Visual Studio Code",
-            category="dev",
+            tags=["dev", "editor"],
             old_version="1.95.0",
             new_version="1.96.2",
             url="https://github.com/microsoft/vscode/releases/tag/1.96.2",
@@ -57,7 +57,7 @@ def test_render_atom_feed_with_events_and_timezones() -> None:
             id=2,
             pkg_id="uv",
             pkg_name="uv",
-            category="python",
+            tags=[],
             old_version=None,
             new_version="0.5.10",
             url=None,
@@ -86,9 +86,8 @@ def test_render_atom_feed_with_events_and_timezones() -> None:
     first_link = first.find(_tag("link"))
     assert first_link is not None
     assert first_link.attrib["href"] == "https://github.com/microsoft/vscode/releases/tag/1.96.2"
-    first_cat = first.find(_tag("category"))
-    assert first_cat is not None
-    assert first_cat.attrib["term"] == "dev"
+    first_cats = [el.attrib["term"] for el in first.findall(_tag("category"))]
+    assert first_cats == ["dev", "editor"]
     first_summary = first.findtext(_tag("summary")) or ""
     assert "1.95.0 -> 1.96.2" in first_summary
 
@@ -98,6 +97,7 @@ def test_render_atom_feed_with_events_and_timezones() -> None:
     second_link = second.find(_tag("link"))
     assert second_link is not None
     assert second_link.attrib["href"] == "http://localhost:8000/v1/pkg/uv.json"
+    assert second.findall(_tag("category")) == []
     second_summary = second.findtext(_tag("summary")) or ""
     assert "0.5.10" in second_summary
     assert "initial" in second_summary.lower()
@@ -109,7 +109,7 @@ def test_render_atom_feed_escapes_xml_characters() -> None:
             id=9,
             pkg_id="pkg&one",
             pkg_name="Tool <Alpha> & Beta",
-            category="tools",
+            tags=["tools & utils", ""],
             old_version="1.0",
             new_version="2.0+rc1",
             url="https://example.com/release?a=1&b=2",
@@ -129,3 +129,4 @@ def test_render_atom_feed_escapes_xml_characters() -> None:
     entry = root.find(_tag("entry"))
     assert entry is not None
     assert entry.findtext(_tag("title")) == "Tool <Alpha> & Beta 2.0+rc1"
+    assert [el.attrib["term"] for el in entry.findall(_tag("category"))] == ["tools & utils"]

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from nvfeed.db import Database
-from nvfeed.models import CheckResult, MergedPackageConfig
+from nvfeed.models import CheckResult, MergedPackageConfig, NotificationLog, ReleaseEvent
 from nvfeed.notifier import Notifier, _default_apprise_sender
 from nvfeed.settings import (
     AppSettings,
@@ -38,14 +38,14 @@ def _pkg_cfg(
     pkg_id: str,
     *,
     name: str | None = None,
-    category: str = "dev",
+    tags: list[str] | None = None,
     notify_groups: list[str] | None = None,
 ) -> MergedPackageConfig:
     return MergedPackageConfig(
         id=pkg_id,
         name=name or pkg_id,
         source="github",
-        category=category,
+        tags=tags if tags is not None else [],
         interval_seconds=3600,
         notify_groups=notify_groups if notify_groups is not None else ["default"],
     )
@@ -80,8 +80,8 @@ async def test_dispatch_non_aggregated_releases(tmp_path: Path) -> None:
     db = Database(tmp_path / "test.db")
     await db.init()
     try:
-        cfg_a = _pkg_cfg("vscode", name="VS Code")
-        cfg_b = _pkg_cfg("neovim", name="Neovim")
+        cfg_a = _pkg_cfg("vscode", name="VS Code", tags=["editor", "ide"])
+        cfg_b = _pkg_cfg("neovim", name="Neovim", tags=[])
         await db.sync_packages({"vscode": cfg_a, "neovim": cfg_b})
 
         ev_a = await _seed_release_event(
@@ -110,9 +110,13 @@ async def test_dispatch_non_aggregated_releases(tmp_path: Path) -> None:
         assert len(sent_calls) == 2
         assert "VS Code" in sent_calls[0][1]
         assert "1.95.0 -> 1.96.2" in sent_calls[0][2]
+        assert "Tags: editor, ide" in sent_calls[0][2]
+        assert "Category:" not in sent_calls[0][2]
         assert "https://example.com/vscode" in sent_calls[0][2]
         assert "Neovim" in sent_calls[1][1]
         assert "0.10.2 -> 0.10.3" in sent_calls[1][2]
+        assert "Tags:" not in sent_calls[1][2]
+        assert "Category:" not in sent_calls[1][2]
         assert await db.list_pending_notifications() == []
     finally:
         await db.close()
@@ -315,3 +319,51 @@ def test_default_apprise_sender_uses_apprise(monkeypatch: pytest.MonkeyPatch) ->
     assert isinstance(fake, FakeApprise)
     assert fake.urls == ["mailto://test@example.com"]
     assert fake.notified == [("Title", "Body")]
+
+
+def test_format_single_release_tags_and_no_category() -> None:
+    now = datetime(2026, 12, 1, 10, 0, tzinfo=timezone.utc)
+    log = NotificationLog(
+        id=1,
+        event_id=10,
+        pkg_id="vscode",
+        channel_group="default",
+        kind="release",
+        status="pending",
+        attempts=0,
+        created_at=now,
+    )
+
+    event_with_tags = ReleaseEvent(
+        id=10,
+        pkg_id="vscode",
+        pkg_name="VS Code",
+        tags=["editor", "ide"],
+        old_version="1.95.0",
+        new_version="1.96.2",
+        url="https://example.com/vscode",
+        detected_at=now,
+    )
+    title, body = Notifier._format_single_release("nvfeed", log, event_with_tags, None)
+    assert title == "[nvfeed] VS Code 1.95.0 -> 1.96.2"
+    assert "Tags: editor, ide" in body
+    assert "Category:" not in body
+    assert "URL: https://example.com/vscode" in body
+
+    event_without_tags = ReleaseEvent(
+        id=11,
+        pkg_id="neovim",
+        pkg_name="Neovim",
+        tags=[],
+        old_version=None,
+        new_version="0.11.0",
+        url=None,
+        detected_at=now,
+    )
+    title_no_tags, body_no_tags = Notifier._format_single_release(
+        "nvfeed", log, event_without_tags, None
+    )
+    assert title_no_tags == "[nvfeed] Neovim 0.11.0"
+    assert "Neovim: initial -> 0.11.0" in body_no_tags
+    assert "Tags:" not in body_no_tags
+    assert "Category:" not in body_no_tags

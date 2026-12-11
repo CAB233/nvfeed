@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import aiosqlite
 import pytest
 
 from nvfeed.db import Database
@@ -16,7 +17,6 @@ def _pkg_cfg(
     *,
     name: str = "Visual Studio Code",
     source: str = "github",
-    category: str = "dev",
     homepage: str | None = "https://code.visualstudio.com/",
     tags: list[str] | None = None,
     interval_seconds: int = 3600,
@@ -26,7 +26,6 @@ def _pkg_cfg(
         id=pkg_id,
         name=name,
         source=source,
-        category=category,
         homepage=homepage,
         tags=tags if tags is not None else ["editor"],
         interval_seconds=interval_seconds,
@@ -85,17 +84,15 @@ async def test_sync_packages_preserves_state_and_removes_deleted(tmp_path: Path)
         cfg_vsc_updated = _pkg_cfg(
             "vscode",
             name="VS Code",
-            category="editors",
             tags=["editor", "ide"],
             interval_seconds=7200,
         )
-        cfg_caddy = _pkg_cfg("caddy", name="Caddy", category="infra", tags=["web"])
+        cfg_caddy = _pkg_cfg("caddy", name="Caddy", tags=["web"])
         await db.sync_packages({"vscode": cfg_vsc_updated, "caddy": cfg_caddy})
 
         vsc = await db.get_package("vscode")
         assert vsc is not None
         assert vsc.name == "VS Code"
-        assert vsc.category == "editors"
         assert vsc.tags == ["editor", "ide"]
         # Version, status, and schedule must NOT be clobbered
         assert vsc.version == "1.96.2"
@@ -326,9 +323,9 @@ async def test_queries_stats_and_notifications_idempotency(tmp_path: Path) -> No
         }
 
         cfgs = {
-            "a": _pkg_cfg("a", category="dev", tags=["python", "cli"]),
-            "b": _pkg_cfg("b", category="infra", tags=["py"]),
-            "c": _pkg_cfg("c", category="dev", tags=["editor"]),
+            "a": _pkg_cfg("a", tags=["python", "cli"]),
+            "b": _pkg_cfg("b", tags=["py"]),
+            "c": _pkg_cfg("c", tags=["c", "editor"]),
         }
         await db.sync_packages(cfgs)
 
@@ -340,6 +337,15 @@ async def test_queries_stats_and_notifications_idempotency(tmp_path: Path) -> No
             failure_alert_threshold=2,
         )
         assert ev_a is not None
+        assert ev_a.tags == ["python", "cli"]
+        ev_c, _ = await db.record_check_result(
+            CheckResult(pkg_id="c", ok=True, version="2.0", checked_at=t0 + timedelta(seconds=30)),
+            cfgs["c"],
+            notify_on_init=True,
+            failure_alert_threshold=2,
+        )
+        assert ev_c is not None
+        assert ev_c.tags == ["c", "editor"]
         await db.record_check_result(
             CheckResult(pkg_id="b", ok=False, error="err", checked_at=t0 + timedelta(minutes=1)),
             cfgs["b"],
@@ -350,28 +356,30 @@ async def test_queries_stats_and_notifications_idempotency(tmp_path: Path) -> No
         # Package filtering
         assert [p.id for p in await db.list_packages(ids=[])] == []
         assert [p.id for p in await db.list_packages(ids=["c", "a"])] == ["a", "c"]
-        assert [p.id for p in await db.list_packages(category="dev")] == ["a", "c"]
         assert [p.id for p in await db.list_packages(tag="py")] == ["b"]  # no false match on "python"
+        assert [p.id for p in await db.list_packages(tag="c")] == ["c"]  # no false match on "cli"
         assert [p.id for p in await db.list_packages(status="stale")] == ["b"]
-        assert await db.list_categories() == ["dev", "infra"]
+        assert await db.list_tags() == ["c", "cli", "editor", "py", "python"]
 
         stats = await db.get_stats()
         assert stats["total"] == 3
-        assert stats["ok"] == 1
+        assert stats["ok"] == 2
         assert stats["stale"] == 1
         assert stats["error"] == 0
-        assert stats["pending"] == 1
+        assert stats["pending"] == 0
         assert stats["last_checked_at"] == t0 + timedelta(minutes=1)
-        assert stats["last_updated_at"] == t0
+        assert stats["last_updated_at"] == t0 + timedelta(seconds=30)
 
-        # Release events query
+        # Release events query with exact tag matching
         fetched_ev = await db.get_release_event(ev_a.id)
         assert fetched_ev == ev_a
         assert await db.get_release_event(99999) is None
         assert await db.list_release_events(pkg_ids=[]) == []
-        assert [e.id for e in await db.list_release_events(category="dev")] == [ev_a.id]
-        assert [e.id for e in await db.list_release_events(since=t0)] == [ev_a.id]
-        assert await db.list_release_events(since=t0 + timedelta(seconds=1)) == []
+        assert [e.id for e in await db.list_release_events(tag="cli")] == [ev_a.id]
+        assert [e.id for e in await db.list_release_events(tag="c")] == [ev_c.id]  # does not match "cli"
+        assert await db.list_release_events(tag="py") == []  # does not match "python"
+        assert [e.id for e in await db.list_release_events(since=t0)] == [ev_c.id, ev_a.id]
+        assert await db.list_release_events(since=t0 + timedelta(seconds=31)) == []
 
         # Notification idempotency & retry lifecycle
         log_id_1 = await db.enqueue_notification(
@@ -426,3 +434,124 @@ async def test_queries_stats_and_notifications_idempotency(tmp_path: Path) -> No
         assert [n.id for n in remaining] == [health_1, health_2]
     finally:
         await db.close()
+
+
+async def test_init_migrates_legacy_category_schema_idempotently(tmp_path: Path) -> None:
+    db_path = tmp_path / "legacy.db"
+    async with aiosqlite.connect(db_path) as conn:
+        await conn.executescript(
+            """
+            CREATE TABLE packages (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                source TEXT NOT NULL,
+                category TEXT NOT NULL,
+                homepage TEXT,
+                tags_json TEXT NOT NULL DEFAULT '[]',
+                interval_seconds INTEGER NOT NULL,
+                version TEXT,
+                raw_version TEXT,
+                url TEXT,
+                extra_json TEXT NOT NULL DEFAULT '{}',
+                status TEXT NOT NULL DEFAULT 'pending'
+                    CHECK (status IN ('pending', 'ok', 'stale', 'error')),
+                updated_at TEXT,
+                checked_at TEXT,
+                next_check_at TEXT,
+                consecutive_failures INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT
+            );
+            CREATE INDEX idx_packages_category ON packages(category);
+
+            CREATE TABLE release_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                pkg_id TEXT NOT NULL,
+                pkg_name TEXT NOT NULL,
+                category TEXT NOT NULL,
+                old_version TEXT,
+                new_version TEXT NOT NULL,
+                url TEXT,
+                detected_at TEXT NOT NULL
+            );
+            CREATE INDEX idx_release_events_category ON release_events(category);
+            """
+        )
+        await conn.execute(
+            """
+            INSERT INTO packages (
+                id, name, source, category, tags_json, interval_seconds, version, status
+            ) VALUES ('vscode', 'VS Code', 'github', 'editors', '["editor", "ide"]', 3600, '1.95.0', 'ok')
+            """
+        )
+        await conn.execute(
+            """
+            INSERT INTO release_events (
+                pkg_id, pkg_name, category, old_version, new_version, detected_at
+            ) VALUES ('vscode', 'VS Code', 'editors', '1.94.0', '1.95.0', '2026-12-01T00:00:00.000000+00:00')
+            """
+        )
+        await conn.commit()
+
+    db = Database(db_path)
+    await db.init()
+    try:
+        assert db._conn is not None
+        pkg_cols = {
+            row["name"]
+            for row in await (await db._conn.execute("PRAGMA table_info(packages)")).fetchall()
+        }
+        ev_cols = {
+            row["name"]
+            for row in await (await db._conn.execute("PRAGMA table_info(release_events)")).fetchall()
+        }
+        assert "category" not in pkg_cols
+        assert "category" not in ev_cols
+
+        indexes = {
+            row["name"]
+            for row in await (
+                await db._conn.execute("SELECT name FROM sqlite_master WHERE type='index'")
+            ).fetchall()
+        }
+        assert "idx_packages_category" not in indexes
+        assert "idx_release_events_category" not in indexes
+
+        existing_pkg = await db.get_package("vscode")
+        assert existing_pkg is not None
+        assert existing_pkg.version == "1.95.0"
+        assert existing_pkg.tags == ["editor", "ide"]
+
+        existing_events = await db.list_release_events(tag="editor")
+        assert len(existing_events) == 1
+        assert existing_events[0].new_version == "1.95.0"
+        assert existing_events[0].tags == ["editor", "ide"]
+
+        # Subsequent inserts and updates work without NOT NULL errors
+        cfg_vscode = _pkg_cfg("vscode", name="VS Code", tags=["editor", "ide"])
+        cfg_uv = _pkg_cfg("uv", name="uv", source="pypi", tags=["cli"])
+        await db.sync_packages({"vscode": cfg_vscode, "uv": cfg_uv})
+        new_ev, _ = await db.record_check_result(
+            CheckResult(
+                pkg_id="uv",
+                ok=True,
+                version="0.5.0",
+                checked_at=datetime(2026, 12, 2, 0, 0, tzinfo=timezone.utc),
+            ),
+            cfg_uv,
+            notify_on_init=True,
+            failure_alert_threshold=3,
+        )
+        assert new_ev is not None
+        assert await db.list_tags() == ["cli", "editor", "ide"]
+        assert [e.pkg_id for e in await db.list_release_events(tag="cli")] == ["uv"]
+    finally:
+        await db.close()
+
+    # Re-running init() on an already-migrated DB is idempotent
+    db_again = Database(db_path)
+    await db_again.init()
+    try:
+        assert await db_again.list_tags() == ["cli", "editor", "ide"]
+        assert len(await db_again.list_release_events()) == 2
+    finally:
+        await db_again.close()

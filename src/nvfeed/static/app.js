@@ -10,13 +10,12 @@
   const themeToLight = body.dataset.themeToLight || "Switch to light mode";
   const copiedLabel = body.dataset.copied || "Copied!";
   const copyPrompt = body.dataset.copyPrompt || "Copy URL:";
+  const tagJsonTitle = body.dataset.tagJsonTitle || "Tag JSON subscription";
+  const tagFeedTitle = body.dataset.tagFeedTitle || "Tag Atom feed";
+  const copyEndpointJson = body.dataset.copyEndpointJson || "Copy JSON URL";
+  const copyEndpointRss = body.dataset.copyEndpointRss || "Copy RSS URL";
   const recentCollapseLabel = body.dataset.recentCollapse || "Collapse recent updates";
   const recentExpandLabel = body.dataset.recentExpand || "Expand recent updates";
-
-  function formatPkgCount(n) {
-    if (lang === "zh") return "共 " + n + " 个软件包";
-    return n + " package" + (n === 1 ? "" : "s");
-  }
 
   function formatSelectedCount(n) {
     if (lang === "zh") return "已选 " + n + " 项";
@@ -28,19 +27,21 @@
   const docsClose = document.getElementById("docs-close");
   const themeToggle = document.getElementById("theme-toggle");
   const searchInput = document.getElementById("search-input");
-  const categoryFilter = document.getElementById("category-filter");
+  const searchClear = document.getElementById("search-clear");
+  const formatTabs = Array.from(document.querySelectorAll("#format-tabs .format-tab"));
   const statusFilter = document.getElementById("status-filter");
+  let activeFormat = "json";
   const rows = Array.from(document.querySelectorAll(".pkg-row"));
-  const visibleCountEl = document.getElementById("visible-count");
+  const tagLinks = Array.from(document.querySelectorAll(".tag-pill"));
+  const copyButtons = Array.from(document.querySelectorAll(".copy-btn"));
   const noMatchEl = document.getElementById("no-match-msg");
   const checkboxes = Array.from(document.querySelectorAll(".pkg-select"));
   const selectAll = document.getElementById("select-all-visible");
   const subBuilder = document.getElementById("sub-builder");
   const subCountEl = document.getElementById("sub-selected-count");
-  const subRssCode = document.getElementById("sub-rss-url");
-  const subJsonCode = document.getElementById("sub-json-url");
-  const copySubRss = document.getElementById("copy-sub-rss");
-  const copySubJson = document.getElementById("copy-sub-json");
+  const subFormatLabel = document.getElementById("sub-format-label");
+  const subUrlCode = document.getElementById("sub-url");
+  const copySubUrl = document.getElementById("copy-sub-url");
   const clearSelection = document.getElementById("clear-selection");
   const recentPanel = document.getElementById("recent-releases");
   const recentBody = document.getElementById("recent-body");
@@ -112,8 +113,7 @@
   }
 
   async function copyText(text, btn) {
-    const original = btn.dataset.originalLabel || btn.textContent;
-    btn.dataset.originalLabel = original;
+    const isIconBtn = btn.classList.contains("copy-icon-btn");
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(text);
@@ -127,45 +127,130 @@
         document.execCommand("copy");
         document.body.removeChild(ta);
       }
-      btn.textContent = copiedLabel;
-      btn.classList.add("copied");
-      setTimeout(function () {
-        btn.textContent = original;
-        btn.classList.remove("copied");
-      }, 1400);
+      if (btn._copyTimer) {
+        clearTimeout(btn._copyTimer);
+        btn._copyTimer = null;
+      }
+      if (isIconBtn) {
+        if (!btn.dataset.defaultTitle) {
+          btn.dataset.defaultTitle = btn.getAttribute("title") || "";
+        }
+        btn.classList.add("copied");
+        btn.setAttribute("title", copiedLabel);
+        btn.setAttribute("aria-label", copiedLabel);
+        btn._copyTimer = setTimeout(function () {
+          btn.classList.remove("copied");
+          const restore = btn.dataset.defaultTitle || "";
+          btn.setAttribute("title", restore);
+          btn.setAttribute("aria-label", restore);
+          btn._copyTimer = null;
+        }, 1400);
+      } else {
+        const original = btn.dataset.originalLabel || btn.textContent;
+        btn.dataset.originalLabel = original;
+        btn.textContent = copiedLabel;
+        btn.classList.add("copied");
+        btn._copyTimer = setTimeout(function () {
+          btn.textContent = original;
+          btn.classList.remove("copied");
+          btn._copyTimer = null;
+        }, 1400);
+      }
     } catch (_err) {
       window.prompt(copyPrompt, text);
     }
   }
 
+  function getSubscriptionFormat() {
+    return activeFormat === "rss" ? "rss" : "json";
+  }
+
+  function applySubscriptionFormat(fmt) {
+    if (fmt === "json" || fmt === "rss") {
+      activeFormat = fmt;
+    }
+    const isRss = getSubscriptionFormat() === "rss";
+    formatTabs.forEach(function (tab) {
+      const isActive = tab.dataset.format === (isRss ? "rss" : "json");
+      tab.classList.toggle("active", isActive);
+      tab.setAttribute("aria-pressed", isActive ? "true" : "false");
+    });
+    const tagTitle = isRss ? tagFeedTitle : tagJsonTitle;
+    const copyTitle = isRss ? copyEndpointRss : copyEndpointJson;
+
+    tagLinks.forEach(function (link) {
+      const path = isRss
+        ? (link.getAttribute("data-rss-path") || link.getAttribute("href") || "")
+        : (link.getAttribute("data-json-path") || link.getAttribute("href") || "");
+      if (path) link.setAttribute("href", path);
+      link.setAttribute("title", tagTitle);
+    });
+
+    copyButtons.forEach(function (btn) {
+      const path = isRss
+        ? (btn.getAttribute("data-rss-path") || "")
+        : (btn.getAttribute("data-json-path") || "");
+      if (path) btn.setAttribute("data-path", path);
+      btn.dataset.defaultTitle = copyTitle;
+      if (!btn.classList.contains("copied")) {
+        btn.setAttribute("title", copyTitle);
+        btn.setAttribute("aria-label", copyTitle);
+      }
+    });
+
+    if (copySubUrl) {
+      copySubUrl.dataset.defaultTitle = copyTitle;
+      if (!copySubUrl.classList.contains("copied")) {
+        copySubUrl.setAttribute("title", copyTitle);
+        copySubUrl.setAttribute("aria-label", copyTitle);
+      }
+    }
+
+    updateSubBuilder();
+  }
+
+  function updateSearchClear() {
+    if (!searchClear) return;
+    searchClear.hidden = !(searchInput && searchInput.value);
+  }
+
   function applyFilters() {
+    updateSearchClear();
     const q = (searchInput ? searchInput.value : "").trim().toLowerCase();
-    const cat = categoryFilter ? categoryFilter.value : "";
     const st = statusFilter ? statusFilter.value : "";
     let visible = 0;
 
     rows.forEach(function (row) {
       const matchSearch = !q || (row.dataset.search || "").includes(q);
-      const matchCat = !cat || row.dataset.category === cat;
       const matchStatus = !st || row.dataset.status === st;
-      const show = matchSearch && matchCat && matchStatus;
+      const show = matchSearch && matchStatus;
       row.style.display = show ? "" : "none";
       if (show) visible += 1;
     });
 
-    if (visibleCountEl) {
-      visibleCountEl.textContent = formatPkgCount(visible);
-    }
     if (noMatchEl) {
       noMatchEl.style.display = (rows.length > 0 && visible === 0) ? "block" : "none";
     }
   }
 
   if (searchInput) searchInput.addEventListener("input", applyFilters);
-  if (categoryFilter) categoryFilter.addEventListener("change", applyFilters);
+  if (searchClear) {
+    searchClear.addEventListener("click", function () {
+      if (searchInput) {
+        searchInput.value = "";
+        applyFilters();
+        searchInput.focus();
+      }
+    });
+  }
+  formatTabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      applySubscriptionFormat(tab.dataset.format || "json");
+    });
+  });
   if (statusFilter) statusFilter.addEventListener("change", applyFilters);
 
-  document.querySelectorAll(".copy-btn").forEach(function (btn) {
+  copyButtons.forEach(function (btn) {
     btn.addEventListener("click", function () {
       const path = btn.getAttribute("data-path") || "";
       copyText(origin + path, btn);
@@ -179,12 +264,14 @@
       subBuilder.classList.remove("active");
       return;
     }
+    const isRss = getSubscriptionFormat() === "rss";
     const joined = encodeURIComponent(selected.join(",")).replace(/%2C/g, ",");
-    const rssUrl = origin + "/feeds/sub.xml?ids=" + joined;
-    const jsonUrl = origin + "/v1/sub.json?ids=" + joined;
-    subCountEl.textContent = formatSelectedCount(selected.length);
-    subRssCode.textContent = rssUrl;
-    subJsonCode.textContent = jsonUrl;
+    const url = isRss
+      ? (origin + "/feeds/sub.xml?ids=" + joined)
+      : (origin + "/v1/sub.json?ids=" + joined);
+    if (subCountEl) subCountEl.textContent = formatSelectedCount(selected.length);
+    if (subFormatLabel) subFormatLabel.textContent = isRss ? "RSS:" : "JSON:";
+    if (subUrlCode) subUrlCode.textContent = url;
     subBuilder.classList.add("active");
   }
 
@@ -204,14 +291,9 @@
     });
   }
 
-  if (copySubRss) {
-    copySubRss.addEventListener("click", function () {
-      copyText(subRssCode.textContent || "", copySubRss);
-    });
-  }
-  if (copySubJson) {
-    copySubJson.addEventListener("click", function () {
-      copyText(subJsonCode.textContent || "", copySubJson);
+  if (copySubUrl) {
+    copySubUrl.addEventListener("click", function () {
+      copyText((subUrlCode && subUrlCode.textContent) || "", copySubUrl);
     });
   }
   if (clearSelection) {
@@ -326,6 +408,8 @@
   setRecentCollapsed(initialCollapsed, false);
   applyRecentRange(activeRecentRange);
 
+  updateSearchClear();
+  applySubscriptionFormat(activeFormat);
   updateThemeButton();
   formatTimestamps();
 })();

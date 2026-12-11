@@ -67,8 +67,9 @@ class Notifier:
                 f"{event.pkg_name}: {event.old_version} -> {event.new_version}"
                 if event.old_version
                 else f"{event.pkg_name}: initial -> {event.new_version}",
-                f"Category: {event.category}",
             ]
+            if event.tags:
+                lines.append(f"Tags: {', '.join(event.tags)}")
             if event.url:
                 lines.append(f"URL: {event.url}")
             return title, "\n".join(lines)

@@ -57,7 +57,6 @@ def _write_configs(
 
         [defaults]
         interval = "1h"
-        category = "tools"
         notify = ["default"]
         notify_on_init = true
         failure_alert_threshold = 2
@@ -68,7 +67,7 @@ def _write_configs(
 
         [packages.vscode]
         name = "VS Code"
-        category = "editors"
+        tags = ["editor"]
         """
     )
     feed_path.write_text(feed_text, encoding="utf-8")

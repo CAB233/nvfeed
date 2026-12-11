@@ -14,7 +14,6 @@ class PackageMeta(BaseModel):
     """Optional per-package metadata overrides from nvfeed.toml."""
 
     name: str | None = None
-    category: str = "uncategorized"
     homepage: str | None = None
     tags: list[str] = Field(default_factory=list)
     interval: str | None = None
@@ -35,7 +34,6 @@ class MergedPackageConfig(BaseModel):
     id: str
     name: str
     source: str
-    category: str
     homepage: str | None = None
     tags: list[str] = Field(default_factory=list)
     interval_seconds: int
@@ -61,7 +59,6 @@ class PackageRecord(BaseModel):
     id: str
     name: str
     source: str
-    category: str
     homepage: str | None = None
     tags: list[str] = Field(default_factory=list)
     version: str | None = None
@@ -82,7 +79,7 @@ class ReleaseEvent(BaseModel):
     id: int
     pkg_id: str
     pkg_name: str
-    category: str
+    tags: list[str] = Field(default_factory=list)
     old_version: str | None = None
     new_version: str
     url: str | None = None

@@ -174,12 +174,9 @@ source = "pypi"
 source = "github"
 github = "a/b"
 
-[pkg_inherit_cat]
+[pkg_tagged]
 source = "github"
 github = "c/d"
-
-[pkg_explicit_uncat]
-source = "pypi"
 """,
             encoding="utf-8",
         )
@@ -188,7 +185,6 @@ source = "pypi"
             """
 [defaults]
 interval = "2h"
-category = "tools"
 notify = ["default", "ops"]
 
 [packages.pkg_silent]
@@ -196,11 +192,8 @@ name = "Silent Pkg"
 interval = "30m"
 notify = []
 
-[packages.pkg_inherit_cat]
-tags = ["cli"]
-
-[packages.pkg_explicit_uncat]
-category = "uncategorized"
+[packages.pkg_tagged]
+tags = ["cli", "tools"]
 
 [packages.orphan_pkg]
 name = "Orphan"
@@ -215,12 +208,11 @@ name = "Orphan"
         assert set(merged.keys()) == {
             "pkg_default",
             "pkg_silent",
-            "pkg_inherit_cat",
-            "pkg_explicit_uncat",
+            "pkg_tagged",
         }
         # Omitted from nvfeed.toml -> works automatically with defaults
         assert merged["pkg_default"].name == "pkg_default"
-        assert merged["pkg_default"].category == "tools"
+        assert merged["pkg_default"].tags == []
         assert merged["pkg_default"].interval_seconds == 7200
         assert merged["pkg_default"].notify_groups == ["default", "ops"]
 
@@ -228,13 +220,60 @@ name = "Orphan"
         assert merged["pkg_silent"].name == "Silent Pkg"
         assert merged["pkg_silent"].interval_seconds == 1800
         assert merged["pkg_silent"].notify_groups == []
-        assert merged["pkg_inherit_cat"].notify_groups == ["default", "ops"]
-        assert merged["pkg_inherit_cat"].category == "tools"
-        assert merged["pkg_explicit_uncat"].category == "uncategorized"
+        assert merged["pkg_tagged"].notify_groups == ["default", "ops"]
+        assert merged["pkg_tagged"].tags == ["cli", "tools"]
 
         # Orphan entry in nvfeed.toml produces a warning
         assert len(warnings) == 1
         assert "orphan_pkg" in warnings[0]
+
+    def test_legacy_category_in_nvfeed_toml_is_ignored(self, tmp_path: Path) -> None:
+        nv_path = tmp_path / "nvchecker.toml"
+        nv_path.write_text(
+            """
+[vscode]
+source = "github"
+github = "microsoft/vscode"
+
+[legacy_only]
+source = "pypi"
+pypi = "httpx"
+""",
+            encoding="utf-8",
+        )
+        feed_path = tmp_path / "nvfeed.toml"
+        feed_path.write_text(
+            """
+[defaults]
+interval = "4h"
+category = "tools"
+notify = ["default"]
+
+[packages.vscode]
+name = "VS Code"
+category = "editors"
+tags = ["editor", "ide"]
+
+[packages.legacy_only]
+category = "python"
+""",
+            encoding="utf-8",
+        )
+
+        nv_cfg = load_nvchecker_config(nv_path)
+        settings = load_settings(feed_path)
+        assert "category" not in settings.defaults.model_dump()
+        assert "category" not in settings.packages["vscode"].model_dump()
+        assert settings.packages["vscode"].tags == ["editor", "ide"]
+        assert settings.packages["legacy_only"].tags == []
+
+        merged, warnings = merge_configs(nv_cfg, settings)
+        assert warnings == []
+        assert merged["vscode"].name == "VS Code"
+        assert merged["vscode"].tags == ["editor", "ide"]
+        assert "category" not in merged["vscode"].model_dump()
+        assert merged["legacy_only"].tags == []
+        assert merged["legacy_only"].interval_seconds == 14400
 
     def test_write_subset_nvchecker_config_resolves_keyfile_and_never_mutates_source(
         self, tmp_path: Path

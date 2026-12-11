@@ -100,7 +100,6 @@ def _serialize_package(pkg: PackageRecord) -> dict[str, Any]:
         "version": pkg.version,
         "raw_version": pkg.raw_version,
         "source": pkg.source,
-        "category": pkg.category,
         "tags": list(pkg.tags),
         "homepage": pkg.homepage,
         "url": pkg.url,
@@ -282,7 +281,6 @@ def create_app(
         current_settings: AppSettings = request.app.state.settings
 
         packages = await current_db.list_packages()
-        categories = await current_db.list_categories()
         recent_since = datetime.now(timezone.utc) - timedelta(days=RECENT_EVENTS_WINDOW_DAYS)
         events = await current_db.list_release_events(
             since=recent_since,
@@ -296,7 +294,6 @@ def create_app(
                 "version": pkg.version,
                 "raw_version": pkg.raw_version,
                 "source": pkg.source,
-                "category": pkg.category,
                 "tags": list(pkg.tags),
                 "homepage": pkg.homepage,
                 "url": pkg.url,
@@ -311,8 +308,9 @@ def create_app(
                 "id": ev.id,
                 "pkg_id": ev.pkg_id,
                 "pkg_name": ev.pkg_name,
-                "category": ev.category,
-                "tags": list(pkg_by_id[ev.pkg_id].tags) if ev.pkg_id in pkg_by_id else [],
+                "tags": list(ev.tags)
+                if ev.tags
+                else (list(pkg_by_id[ev.pkg_id].tags) if ev.pkg_id in pkg_by_id else []),
                 "homepage": pkg_by_id[ev.pkg_id].homepage if ev.pkg_id in pkg_by_id else None,
                 "old_version": ev.old_version,
                 "new_version": ev.new_version,
@@ -334,7 +332,6 @@ def create_app(
             pkg_count_label=format_pkg_count(lang, len(pkg_views)),
             asset_versions=asset_versions,
             packages=pkg_views,
-            categories=categories,
             events=event_views,
         )
         return HTMLResponse(content=rendered, headers={"Vary": "Accept-Language"})
@@ -365,7 +362,7 @@ def create_app(
         current_db: Database = request.app.state.db
         current_settings: AppSettings = request.app.state.settings
         packages = await current_db.list_packages()
-        categories = await current_db.list_categories()
+        tags = await current_db.list_tags()
         stats = _normalize_stats(await current_db.get_stats())
         base = current_settings.server.base_url.rstrip("/")
 
@@ -373,13 +370,12 @@ def create_app(
             "schema_version": 1,
             "site_title": current_settings.server.site_title,
             "stats": stats,
-            "categories": categories,
+            "tags": tags,
             "packages": [
                 {
                     "id": pkg.id,
                     "name": pkg.name,
                     "version": pkg.version,
-                    "category": pkg.category,
                     "tags": list(pkg.tags),
                     "status": pkg.status,
                     "updated_at": _dt_iso(pkg.updated_at),
@@ -395,14 +391,12 @@ def create_app(
     async def get_sub_json(
         request: Request,
         ids: str | None = Query(default=None),
-        category: str | None = Query(default=None),
         tag: str | None = Query(default=None),
         status: str | None = Query(default=None),
     ) -> Response:
         current_db: Database = request.app.state.db
         packages = await current_db.list_packages(
             ids=_parse_ids(ids),
-            category=category or None,
             tag=tag or None,
             status=status or None,
         )
@@ -427,15 +421,15 @@ def create_app(
         )
         return _atom_response(request, xml_text)
 
-    @app.api_route("/feeds/category/{category}.xml", methods=["GET", "HEAD"])
-    async def get_category_feed(category: str, request: Request) -> Response:
+    @app.api_route("/feeds/tag/{tag}.xml", methods=["GET", "HEAD"])
+    async def get_tag_feed(tag: str, request: Request) -> Response:
         current_db: Database = request.app.state.db
         current_settings: AppSettings = request.app.state.settings
-        events = await current_db.list_release_events(category=category, limit=50)
+        events = await current_db.list_release_events(tag=tag, limit=50)
         base = current_settings.server.base_url.rstrip("/")
         xml_text = render_atom_feed(
-            title=f"{current_settings.server.site_title} - {category}",
-            feed_url=f"{base}/feeds/category/{quote(category, safe='')}.xml",
+            title=f"{current_settings.server.site_title} - {tag}",
+            feed_url=f"{base}/feeds/tag/{quote(tag, safe='')}.xml",
             site_url=base or "/",
             events=events,
         )

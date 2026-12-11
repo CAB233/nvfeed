@@ -66,7 +66,6 @@ def merge_configs(
 ) -> tuple[dict[str, MergedPackageConfig], list[str]]:
     """Merge native nvchecker entries with optional nvfeed metadata overrides."""
     default_interval_sec = parse_duration(app_settings.defaults.interval)
-    default_category = app_settings.defaults.category
     default_notify = list(app_settings.defaults.notify)
 
     merged: dict[str, MergedPackageConfig] = {}
@@ -74,11 +73,6 @@ def merge_configs(
         meta = app_settings.packages.get(pkg_id)
 
         name = meta.name if (meta is not None and meta.name) else pkg_id
-        category = (
-            meta.category
-            if (meta is not None and "category" in meta.model_fields_set)
-            else default_category
-        )
         homepage = meta.homepage if meta is not None else None
         tags = list(meta.tags) if meta is not None else []
         interval_seconds = (
@@ -95,7 +89,6 @@ def merge_configs(
             id=pkg_id,
             name=name,
             source=entry.source,
-            category=category,
             homepage=homepage,
             tags=tags,
             interval_seconds=interval_seconds,

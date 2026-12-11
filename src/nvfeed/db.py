@@ -23,7 +23,6 @@ CREATE TABLE IF NOT EXISTS packages (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     source TEXT NOT NULL,
-    category TEXT NOT NULL,
     homepage TEXT,
     tags_json TEXT NOT NULL DEFAULT '[]',
     interval_seconds INTEGER NOT NULL,
@@ -42,8 +41,6 @@ CREATE TABLE IF NOT EXISTS packages (
 
 CREATE INDEX IF NOT EXISTS idx_packages_status
     ON packages(status);
-CREATE INDEX IF NOT EXISTS idx_packages_category
-    ON packages(category);
 CREATE INDEX IF NOT EXISTS idx_packages_next_check_at
     ON packages(next_check_at);
 
@@ -51,7 +48,6 @@ CREATE TABLE IF NOT EXISTS release_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     pkg_id TEXT NOT NULL,
     pkg_name TEXT NOT NULL,
-    category TEXT NOT NULL,
     old_version TEXT,
     new_version TEXT NOT NULL,
     url TEXT,
@@ -60,8 +56,6 @@ CREATE TABLE IF NOT EXISTS release_events (
 
 CREATE INDEX IF NOT EXISTS idx_release_events_pkg_id
     ON release_events(pkg_id);
-CREATE INDEX IF NOT EXISTS idx_release_events_category
-    ON release_events(category);
 CREATE INDEX IF NOT EXISTS idx_release_events_detected_at
     ON release_events(detected_at DESC, id DESC);
 
@@ -113,7 +107,6 @@ def _row_to_package(row: aiosqlite.Row) -> PackageRecord:
         id=row["id"],
         name=row["name"],
         source=row["source"],
-        category=row["category"],
         homepage=row["homepage"],
         tags=json.loads(row["tags_json"]),
         version=row["version"],
@@ -132,11 +125,13 @@ def _row_to_package(row: aiosqlite.Row) -> PackageRecord:
 def _row_to_release_event(row: aiosqlite.Row) -> ReleaseEvent:
     detected_at = _str_to_dt(row["detected_at"])
     assert detected_at is not None
+    tags_raw = row["tags_json"] if "tags_json" in row.keys() else None
+    tags = json.loads(tags_raw) if tags_raw else []
     return ReleaseEvent(
         id=int(row["id"]),
         pkg_id=row["pkg_id"],
         pkg_name=row["pkg_name"],
-        category=row["category"],
+        tags=tags,
         old_version=row["old_version"],
         new_version=row["new_version"],
         url=row["url"],
@@ -184,7 +179,24 @@ class Database:
         await self._conn.execute("PRAGMA busy_timeout=5000;")
         await self._conn.execute("PRAGMA foreign_keys=ON;")
         await self._conn.executescript(_SCHEMA_SQL)
+        await self._migrate_schema()
         await self._conn.commit()
+
+    async def _migrate_schema(self) -> None:
+        """Apply idempotent migrations for existing SQLite databases."""
+        conn = self._require_conn()
+
+        cur = await conn.execute("PRAGMA table_info(packages)")
+        pkg_columns = {row["name"] for row in await cur.fetchall()}
+        if "category" in pkg_columns:
+            await conn.execute("DROP INDEX IF EXISTS idx_packages_category")
+            await conn.execute("ALTER TABLE packages DROP COLUMN category")
+
+        cur = await conn.execute("PRAGMA table_info(release_events)")
+        event_columns = {row["name"] for row in await cur.fetchall()}
+        if "category" in event_columns:
+            await conn.execute("DROP INDEX IF EXISTS idx_release_events_category")
+            await conn.execute("ALTER TABLE release_events DROP COLUMN category")
 
     async def close(self) -> None:
         """Close the SQLite connection if open."""
@@ -220,7 +232,6 @@ class Database:
                             cfg.id,
                             cfg.name,
                             cfg.source,
-                            cfg.category,
                             cfg.homepage,
                             tags_json,
                             cfg.interval_seconds,
@@ -232,7 +243,6 @@ class Database:
                         (
                             cfg.name,
                             cfg.source,
-                            cfg.category,
                             cfg.homepage,
                             tags_json,
                             cfg.interval_seconds,
@@ -244,9 +254,9 @@ class Database:
                 await conn.executemany(
                     """
                     INSERT INTO packages (
-                        id, name, source, category, homepage, tags_json,
+                        id, name, source, homepage, tags_json,
                         interval_seconds, status, next_check_at, consecutive_failures
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, 0)
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, 0)
                     """,
                     to_insert,
                 )
@@ -255,7 +265,7 @@ class Database:
                 await conn.executemany(
                     """
                     UPDATE packages
-                    SET name = ?, source = ?, category = ?, homepage = ?,
+                    SET name = ?, source = ?, homepage = ?,
                         tags_json = ?, interval_seconds = ?
                     WHERE id = ?
                     """,
@@ -379,14 +389,13 @@ class Database:
                     ev_cur = await conn.execute(
                         """
                         INSERT INTO release_events (
-                            pkg_id, pkg_name, category, old_version,
+                            pkg_id, pkg_name, old_version,
                             new_version, url, detected_at
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                        ) VALUES (?, ?, ?, ?, ?, ?)
                         """,
                         (
                             pkg_cfg.id,
                             pkg_cfg.name,
-                            pkg_cfg.category,
                             old_version,
                             result.version,
                             result.url,
@@ -398,7 +407,7 @@ class Database:
                         id=int(ev_cur.lastrowid),
                         pkg_id=pkg_cfg.id,
                         pkg_name=pkg_cfg.name,
-                        category=pkg_cfg.category,
+                        tags=list(pkg_cfg.tags),
                         old_version=old_version,
                         new_version=result.version,
                         url=result.url,
@@ -427,7 +436,6 @@ class Database:
         self,
         *,
         ids: list[str] | None = None,
-        category: str | None = None,
         tag: str | None = None,
         status: str | None = None,
     ) -> list[PackageRecord]:
@@ -441,9 +449,6 @@ class Database:
             placeholders = ", ".join("?" for _ in ids)
             clauses.append(f"id IN ({placeholders})")
             params.extend(ids)
-        if category is not None:
-            clauses.append("category = ?")
-            params.append(category)
         if status is not None:
             clauses.append("status = ?")
             params.append(status)
@@ -475,34 +480,54 @@ class Database:
     async def list_release_events(
         self,
         *,
-        pkg_ids: list[str] | None = None,
-        category: str | None = None,
-        since: datetime | None = None,
         limit: int = 50,
+        ids: list[str] | None = None,
+        pkg_ids: list[str] | None = None,
+        tag: str | None = None,
+        since: datetime | None = None,
     ) -> list[ReleaseEvent]:
         """List recent release events ordered newest-first."""
         if limit <= 0:
             return []
-        if pkg_ids is not None and len(pkg_ids) == 0:
+
+        effective_ids: list[str] | None
+        if ids is not None and pkg_ids is not None:
+            id_set = set(ids)
+            effective_ids = [pid for pid in pkg_ids if pid in id_set]
+        elif ids is not None:
+            effective_ids = ids
+        else:
+            effective_ids = pkg_ids
+
+        if effective_ids is not None and len(effective_ids) == 0:
             return []
 
         clauses: list[str] = []
         params: list[Any] = []
-        if pkg_ids is not None:
-            placeholders = ", ".join("?" for _ in pkg_ids)
-            clauses.append(f"pkg_id IN ({placeholders})")
-            params.extend(pkg_ids)
-        if category is not None:
-            clauses.append("category = ?")
-            params.append(category)
+        if effective_ids is not None:
+            placeholders = ", ".join("?" for _ in effective_ids)
+            clauses.append(f"r.pkg_id IN ({placeholders})")
+            params.extend(effective_ids)
+        if tag is not None:
+            clauses.append(
+                "EXISTS ("
+                "SELECT 1 FROM json_each(COALESCE(p.tags_json, '[]')) "
+                "WHERE json_each.type = 'text' AND json_each.value = ?"
+                ")"
+            )
+            params.append(tag)
         if since is not None:
-            clauses.append("detected_at >= ?")
+            clauses.append("r.detected_at >= ?")
             params.append(_dt_to_str(since))
 
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         sql = (
-            f"SELECT * FROM release_events {where_sql} "
-            "ORDER BY detected_at DESC, id DESC LIMIT ?"
+            "SELECT r.id, r.pkg_id, r.pkg_name, r.old_version, r.new_version, "
+            "r.url, r.detected_at, COALESCE(p.tags_json, '[]') AS tags_json "
+            "FROM release_events r "
+            "LEFT JOIN packages p ON p.id = r.pkg_id "
+            f"{where_sql} "
+            "ORDER BY r.detected_at DESC, r.id DESC LIMIT ?"
         )
         params.append(limit)
 
@@ -512,15 +537,19 @@ class Database:
             rows = await cur.fetchall()
             return [_row_to_release_event(row) for row in rows]
 
-    async def list_categories(self) -> list[str]:
-        """Return sorted distinct package categories."""
+    async def list_tags(self) -> list[str]:
+        """Return sorted unique tags across all packages."""
         async with self._lock:
             conn = self._require_conn()
-            cur = await conn.execute(
-                "SELECT DISTINCT category FROM packages ORDER BY category ASC"
-            )
+            cur = await conn.execute("SELECT tags_json FROM packages")
             rows = await cur.fetchall()
-            return [str(row["category"]) for row in rows]
+
+        tags: set[str] = set()
+        for row in rows:
+            for item in json.loads(row["tags_json"]):
+                if isinstance(item, str) and item:
+                    tags.add(item)
+        return sorted(tags)
 
     async def get_stats(self) -> dict[str, Any]:
         """Return aggregate status counts and latest check/update timestamps."""
@@ -604,7 +633,13 @@ class Database:
         async with self._lock:
             conn = self._require_conn()
             cur = await conn.execute(
-                "SELECT * FROM release_events WHERE id = ?",
+                """
+                SELECT r.id, r.pkg_id, r.pkg_name, r.old_version, r.new_version,
+                       r.url, r.detected_at, COALESCE(p.tags_json, '[]') AS tags_json
+                FROM release_events r
+                LEFT JOIN packages p ON p.id = r.pkg_id
+                WHERE r.id = ?
+                """,
                 (event_id,),
             )
             row = await cur.fetchone()
