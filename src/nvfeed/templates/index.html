@@ -4,7 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{ site_title }}</title>
+  <link rel="icon" type="image/png" href="/static/favicon-96x96.png?v={{ asset_versions['favicon-96x96.png'] }}" sizes="96x96" />
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg?v={{ asset_versions['favicon.svg'] }}" />
+  <link rel="shortcut icon" href="/favicon.ico?v={{ asset_versions['favicon.ico'] }}" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v={{ asset_versions['apple-touch-icon.png'] }}" />
+  <meta name="apple-mobile-web-app-title" content="{{ site_title }}" />
+  <link rel="manifest" href="/site.webmanifest?v={{ asset_versions['site.webmanifest'] }}" />
+  <meta name="theme-color" content="#f6f8fa" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
   <link rel="alternate" type="application/atom+xml" title="{{ site_title }} - All Releases" href="/feeds/atom.xml" />
   <link rel="stylesheet" href="/static/style.css?v={{ asset_versions['style.css'] }}" />
   <script>

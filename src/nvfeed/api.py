@@ -36,6 +36,12 @@ STATIC_ASSET_MEDIA_TYPES: dict[str, str] = {
     "style.css": "text/css; charset=utf-8",
     "app.js": "text/javascript; charset=utf-8",
     "favicon.svg": "image/svg+xml",
+    "favicon.ico": "image/x-icon",
+    "favicon-96x96.png": "image/png",
+    "apple-touch-icon.png": "image/png",
+    "web-app-manifest-192x192.png": "image/png",
+    "web-app-manifest-512x512.png": "image/png",
+    "site.webmanifest": "application/manifest+json; charset=utf-8",
 }
 
 
@@ -271,7 +277,23 @@ def create_app(
     async def favicon(request: Request) -> Response:
         return _static_response(
             request,
-            static_assets["favicon.svg"],
+            static_assets["favicon.ico"],
+            cache_control="public, max-age=86400",
+        )
+
+    @app.api_route("/apple-touch-icon.png", methods=["GET", "HEAD"])
+    async def apple_touch_icon(request: Request) -> Response:
+        return _static_response(
+            request,
+            static_assets["apple-touch-icon.png"],
+            cache_control="public, max-age=86400",
+        )
+
+    @app.api_route("/site.webmanifest", methods=["GET", "HEAD"])
+    async def site_webmanifest(request: Request) -> Response:
+        return _static_response(
+            request,
+            static_assets["site.webmanifest"],
             cache_control="public, max-age=86400",
         )
 

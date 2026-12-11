@@ -193,9 +193,17 @@ async def test_strictly_readonly_rejects_mutations(api_env) -> None:
     paths = [
         "/",
         "/favicon.ico",
+        "/apple-touch-icon.png",
+        "/site.webmanifest",
         "/static/style.css",
         "/static/app.js",
         "/static/favicon.svg",
+        "/static/favicon.ico",
+        "/static/favicon-96x96.png",
+        "/static/apple-touch-icon.png",
+        "/static/web-app-manifest-192x192.png",
+        "/static/web-app-manifest-512x512.png",
+        "/static/site.webmanifest",
         "/v1/all.json",
         "/v1/index.json",
         "/v1/pkg/vscode.json",
@@ -324,8 +332,15 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
     assert 'id="docs-modal"' in html
     assert html.index('class="quick-links"') < html.index('class="controls"')
     assert html.index('class="controls"') < html.index('id="atom-link"') < html.index('id="docs-toggle"') < html.index('id="theme-toggle"')
-    assert 'rel="icon"' in html
-    assert "/static/favicon.svg?v=" in html
+    assert 'rel="icon" type="image/png" href="/static/favicon-96x96.png?v=' in html
+    assert 'sizes="96x96"' in html
+    assert 'rel="icon" type="image/svg+xml" href="/static/favicon.svg?v=' in html
+    assert 'rel="shortcut icon" href="/favicon.ico?v=' in html
+    assert 'rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=' in html
+    assert '<meta name="apple-mobile-web-app-title" content="Test nvfeed" />' in html
+    assert 'rel="manifest" href="/site.webmanifest?v=' in html
+    assert '<meta name="theme-color" content="#f6f8fa" media="(prefers-color-scheme: light)" />' in html
+    assert '<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />' in html
     assert "/static/style.css?v=" in html
     assert "/static/app.js?v=" in html
     assert "Recent Updates" in html
@@ -384,6 +399,7 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
         ("style.css", "text/css"),
         ("app.js", "text/javascript"),
         ("favicon.svg", "image/svg+xml"),
+        ("favicon-96x96.png", "image/png"),
     ):
         match = re.search(rf"/static/{re.escape(asset_name)}\?v=([0-9a-f]{{8}})", html)
         assert match is not None, f"Missing versioned URL for {asset_name}"
@@ -435,6 +451,11 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
             assert "applyRecentRange" in asset_resp.text
             assert "recent-range-select" in asset_resp.text
             assert "nvfeed-recent-collapsed" in asset_resp.text
+        elif asset_name == "favicon-96x96.png":
+            assert asset_resp.content.startswith(b"\x89PNG\r\n\x1a\n")
+            assert int.from_bytes(asset_resp.content[16:20], "big") == 96
+            assert int.from_bytes(asset_resp.content[20:24], "big") == 96
+            assert asset_resp.content[25] == 6  # RGBA
 
     missing_static = await client.get("/static/missing.css")
     assert missing_static.status_code == 404
@@ -491,8 +512,62 @@ async def test_dashboard_html_is_self_contained_and_readonly(api_env) -> None:
 
     fav_resp = await client.get("/favicon.ico")
     assert fav_resp.status_code == 200
-    assert "image/svg+xml" in fav_resp.headers["content-type"]
-    assert "<svg" in fav_resp.text
+    assert "image/x-icon" in fav_resp.headers["content-type"]
+    assert fav_resp.headers.get("cache-control") == "public, max-age=86400"
+    assert fav_resp.content[:4] == b"\x00\x00\x01\x00"
+    assert int.from_bytes(fav_resp.content[4:6], "little") == 3
+    fav_etag = fav_resp.headers.get("etag")
+    assert fav_etag is not None
+    fav_304 = await client.get("/favicon.ico", headers={"If-None-Match": fav_etag})
+    assert fav_304.status_code == 304
+    assert fav_304.content == b""
+
+    apple_resp = await client.get("/apple-touch-icon.png")
+    assert apple_resp.status_code == 200
+    assert "image/png" in apple_resp.headers["content-type"]
+    assert apple_resp.headers.get("cache-control") == "public, max-age=86400"
+    assert apple_resp.content.startswith(b"\x89PNG\r\n\x1a\n")
+    assert int.from_bytes(apple_resp.content[16:20], "big") == 180
+    assert int.from_bytes(apple_resp.content[20:24], "big") == 180
+    assert apple_resp.content[25] == 2  # opaque RGB (no alpha for iOS)
+    apple_etag = apple_resp.headers.get("etag")
+    assert apple_etag is not None
+    apple_304 = await client.get("/apple-touch-icon.png", headers={"If-None-Match": apple_etag})
+    assert apple_304.status_code == 304
+    assert apple_304.content == b""
+
+    manifest_resp = await client.get("/site.webmanifest")
+    assert manifest_resp.status_code == 200
+    assert "application/manifest+json" in manifest_resp.headers["content-type"]
+    assert manifest_resp.headers.get("cache-control") == "public, max-age=86400"
+    manifest_etag = manifest_resp.headers.get("etag")
+    assert manifest_etag is not None
+    manifest_304 = await client.get(
+        "/site.webmanifest", headers={"If-None-Match": manifest_etag}
+    )
+    assert manifest_304.status_code == 304
+    assert manifest_304.content == b""
+
+    manifest_data = manifest_resp.json()
+    assert manifest_data["name"] == "nvfeed"
+    assert manifest_data["short_name"] == "nvfeed"
+    assert manifest_data["display"] == "standalone"
+    icons_by_size = {icon["sizes"]: icon for icon in manifest_data["icons"]}
+    assert set(icons_by_size.keys()) == {"192x192", "512x512"}
+    for expected_dim in (192, 512):
+        icon = icons_by_size[f"{expected_dim}x{expected_dim}"]
+        assert icon["src"] == f"/static/web-app-manifest-{expected_dim}x{expected_dim}.png"
+        assert icon["type"] == "image/png"
+        icon_resp = await client.get(icon["src"])
+        assert icon_resp.status_code == 200
+        assert "image/png" in icon_resp.headers["content-type"]
+        assert icon_resp.content.startswith(b"\x89PNG\r\n\x1a\n")
+        assert int.from_bytes(icon_resp.content[16:20], "big") == expected_dim
+        assert int.from_bytes(icon_resp.content[20:24], "big") == expected_dim
+        icon_etag = icon_resp.headers.get("etag")
+        assert icon_etag is not None
+        icon_304 = await client.get(icon["src"], headers={"If-None-Match": icon_etag})
+        assert icon_304.status_code == 304
 
     # Strictly read-only & zero external CDN dependencies
     lowered = html.lower()
