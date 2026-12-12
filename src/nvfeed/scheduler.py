@@ -7,7 +7,7 @@ import logging
 from pathlib import Path
 import time
 
-from nvfeed.db import Database
+from nvfeed.db import Database, PruneResult
 from nvfeed.models import CheckResult, MergedPackageConfig
 from nvfeed.notifier import Notifier
 from nvfeed.nvconfig import NvcheckerConfig, load_nvchecker_config, merge_configs
@@ -63,6 +63,7 @@ class FeedScheduler:
         self._lock = asyncio.Lock()
         self._stop_event = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
+        self._last_cleanup: float | None = None
 
         self._settings_sig = _file_signature(self.settings_path)
         self._nv_sig = _file_signature(self.nv_cfg.source_path)
@@ -174,6 +175,37 @@ class FeedScheduler:
             await self.notifier.dispatch_pending(self.db, self.settings)
             return results
 
+    async def run_cleanup(self, *, vacuum: bool = False) -> PruneResult | None:
+        """Prune expired historical rows according to database retention settings."""
+        async with self._lock:
+            retention = self.settings.database.retention
+            if retention is None:
+                return None
+
+            retention_seconds = parse_duration(retention)
+            result = await self.db.prune_history(
+                retention_seconds=retention_seconds,
+                max_retries=self.settings.notify.options.max_retries,
+                vacuum=vacuum,
+            )
+
+            total_deleted = result.release_events_deleted + result.notification_logs_deleted
+            if total_deleted > 0 or result.vacuumed:
+                logger.info(
+                    "Database cleanup pruned %d release event(s) and %d notification log(s) "
+                    "(cutoff=%s, vacuumed=%s)",
+                    result.release_events_deleted,
+                    result.notification_logs_deleted,
+                    result.cutoff.isoformat(),
+                    result.vacuumed,
+                )
+            else:
+                logger.debug(
+                    "Database cleanup found no expired rows (cutoff=%s)",
+                    result.cutoff.isoformat(),
+                )
+            return result
+
     async def _loop(self) -> None:
         last_reload_check = time.monotonic()
         while not self._stop_event.is_set():
@@ -191,6 +223,19 @@ class FeedScheduler:
                 results = await self.run_check(None)
                 if not results:
                     await self.notifier.dispatch_pending(self.db, self.settings)
+
+                if self.settings.database.retention is not None:
+                    try:
+                        cleanup_every = parse_duration(self.settings.database.cleanup_interval)
+                    except ValueError:
+                        cleanup_every = 86400
+                    now_mono = time.monotonic()
+                    if (
+                        self._last_cleanup is None
+                        or now_mono - self._last_cleanup >= cleanup_every
+                    ):
+                        self._last_cleanup = now_mono
+                        await self.run_cleanup()
             except asyncio.CancelledError:
                 raise
             except Exception:

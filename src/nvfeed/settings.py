@@ -82,6 +82,29 @@ class DatabaseSettings(BaseModel):
     """SQLite database settings."""
 
     path: Path = Path("./data/nvfeed.db")
+    retention: str | None = "30d"
+    cleanup_interval: str = "1d"
+
+    @field_validator("retention")
+    @classmethod
+    def _validate_retention(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError(
+                f"Database retention must be a string or None, got {type(value).__name__}"
+            )
+        stripped = value.strip()
+        if stripped == "":
+            return None
+        parse_duration(stripped)
+        return stripped
+
+    @field_validator("cleanup_interval")
+    @classmethod
+    def _validate_cleanup_interval(cls, value: str) -> str:
+        parse_duration(value)
+        return value.strip()
 
 
 class DefaultsSettings(BaseModel):

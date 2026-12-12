@@ -13,7 +13,7 @@ from nvfeed.nvconfig import (
     merge_configs,
     write_subset_nvchecker_config,
 )
-from nvfeed.settings import AppSettings, load_settings, parse_duration
+from nvfeed.settings import AppSettings, DatabaseSettings, load_settings, parse_duration
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -69,6 +69,8 @@ class TestLoadSettings:
         assert settings.config_path == example_path
         assert settings.server.port == 8000
         assert settings.nvchecker.auto_reload is True
+        assert settings.database.retention == "30d"
+        assert settings.database.cleanup_interval == "1d"
         assert settings.defaults.interval == "6h"
         assert settings.notify.groups["default"] == []
         assert settings.notify.groups["health"] == ["tgram://token/chat"]
@@ -112,6 +114,81 @@ interval = "bad-interval"
             encoding="utf-8",
         )
         with pytest.raises(ValueError, match="Invalid interval"):
+            load_settings(cfg)
+
+    def test_database_retention_defaults_custom_and_disabled(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("EMPTY_RETENTION", raising=False)
+
+        defaults = DatabaseSettings()
+        assert defaults.path == Path("./data/nvfeed.db")
+        assert defaults.retention == "30d"
+        assert defaults.cleanup_interval == "1d"
+
+        assert DatabaseSettings(retention=None).retention is None
+        assert DatabaseSettings(retention="").retention is None
+        assert DatabaseSettings(retention="   ").retention is None
+        assert DatabaseSettings(retention=" 90d ", cleanup_interval=" 12h ") == DatabaseSettings(
+            retention="90d",
+            cleanup_interval="12h",
+        )
+
+        cfg_custom = tmp_path / "custom.toml"
+        cfg_custom.write_text(
+            """
+[database]
+path = "./custom.db"
+retention = " 14d "
+cleanup_interval = " 6h "
+""",
+            encoding="utf-8",
+        )
+        custom_settings = load_settings(cfg_custom)
+        assert custom_settings.database.retention == "14d"
+        assert custom_settings.database.cleanup_interval == "6h"
+
+        for raw_retention in ('""', '"   "', '"${EMPTY_RETENTION}"'):
+            cfg_disabled = tmp_path / "disabled.toml"
+            cfg_disabled.write_text(
+                f"""
+[database]
+retention = {raw_retention}
+""",
+                encoding="utf-8",
+            )
+            disabled_settings = load_settings(cfg_disabled)
+            assert disabled_settings.database.retention is None
+            assert disabled_settings.database.cleanup_interval == "1d"
+
+    @pytest.mark.parametrize("bad_retention", ["0d", "-7d", "30", "1w", "invalid"])
+    def test_database_invalid_retention_rejected(
+        self, tmp_path: Path, bad_retention: str
+    ) -> None:
+        cfg = tmp_path / "bad_retention.toml"
+        cfg.write_text(
+            f"""
+[database]
+retention = "{bad_retention}"
+""",
+            encoding="utf-8",
+        )
+        with pytest.raises(ValueError):
+            load_settings(cfg)
+
+    @pytest.mark.parametrize("bad_interval", ["", "   ", "0s", "-1h", "daily"])
+    def test_database_invalid_cleanup_interval_rejected(
+        self, tmp_path: Path, bad_interval: str
+    ) -> None:
+        cfg = tmp_path / "bad_cleanup.toml"
+        cfg.write_text(
+            f"""
+[database]
+cleanup_interval = "{bad_interval}"
+""",
+            encoding="utf-8",
+        )
+        with pytest.raises(ValueError):
             load_settings(cfg)
 
 
@@ -358,4 +435,6 @@ manual = "1.0.0"
     def test_default_app_settings_constructible(self) -> None:
         settings = AppSettings()
         assert settings.server.port == 8000
+        assert settings.database.retention == "30d"
+        assert settings.database.cleanup_interval == "1d"
         assert settings.defaults.notify == ["default"]

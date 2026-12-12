@@ -17,7 +17,7 @@ from nvfeed.models import CheckResult, MergedPackageConfig
 from nvfeed.notifier import Notifier
 from nvfeed.nvconfig import NvcheckerConfig, load_nvchecker_config, merge_configs
 from nvfeed.scheduler import FeedScheduler, resolve_nvchecker_path
-from nvfeed.settings import AppSettings, load_settings
+from nvfeed.settings import AppSettings, load_settings, parse_duration
 
 logger = logging.getLogger(__name__)
 
@@ -170,6 +170,61 @@ def _cmd_serve(settings_path: Path, host: str | None, port: int | None) -> int:
     return 0
 
 
+async def _run_prune_cmd(
+    settings_path: Path,
+    retention_override: str | None,
+    vacuum: bool,
+) -> int:
+    try:
+        settings = load_settings(settings_path)
+    except Exception as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        return 1
+
+    effective_retention = (
+        retention_override
+        if retention_override is not None
+        else settings.database.retention
+    )
+    retention_seconds: int | None = None
+    if effective_retention is not None:
+        try:
+            retention_seconds = parse_duration(effective_retention)
+        except ValueError as exc:
+            print(f"Invalid --retention value: {exc}", file=sys.stderr)
+            return 1
+
+    db = Database(settings.database.path)
+    await db.init()
+    try:
+        if retention_seconds is not None:
+            result = await db.prune_history(
+                retention_seconds=retention_seconds,
+                max_retries=settings.notify.options.max_retries,
+                vacuum=vacuum,
+            )
+            vacuum_status = "yes" if result.vacuumed else "no"
+            print(
+                f"Pruned {result.release_events_deleted} release event(s) and "
+                f"{result.notification_logs_deleted} notification log(s) "
+                f"(cutoff: {result.cutoff.isoformat()}, vacuum: {vacuum_status})."
+            )
+            return 0
+
+        if vacuum:
+            await db.vacuum()
+            print("Retention pruning is disabled; VACUUM completed.")
+            return 0
+
+        print(
+            "Retention pruning is disabled "
+            "(use --retention <duration> to prune or --vacuum to reclaim space)."
+        )
+        return 0
+    finally:
+        await db.close()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="nvfeed",
@@ -220,6 +275,28 @@ def build_parser() -> argparse.ArgumentParser:
         help="Path to nvfeed.toml",
     )
 
+    prune_parser = subparsers.add_parser(
+        "prune",
+        help="Prune expired history rows and reclaim SQLite space",
+    )
+    prune_parser.add_argument(
+        "-c",
+        "--config",
+        type=Path,
+        required=True,
+        help="Path to nvfeed.toml",
+    )
+    prune_parser.add_argument(
+        "--retention",
+        default=None,
+        help="Override database retention duration for this run (e.g. 30d, 12h)",
+    )
+    prune_parser.add_argument(
+        "--vacuum",
+        action="store_true",
+        help="Run full SQLite VACUUM and WAL truncate",
+    )
+
     return parser
 
 
@@ -237,6 +314,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return asyncio.run(_run_check_cmd(args.config, args.pkg_ids, args.check_all))
     if args.command == "validate":
         return _cmd_validate(args.config)
+    if args.command == "prune":
+        return asyncio.run(_run_prune_cmd(args.config, args.retention, args.vacuum))
 
     parser.print_help()
     return 2

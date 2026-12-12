@@ -42,6 +42,8 @@
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `path` | `"./data/nvfeed.db"` | SQLite 数据库文件路径（自动创建父目录，以 WAL 模式运行） |
+| `retention` | `"30d"` | 历史发布事件与已终止通知日志的保留时长（时长）；设为空字符串 `""` 可关闭自动清理 |
+| `cleanup_interval` | `"1d"` | 后台调度器执行自动清理的周期（时长） |
 
 #### `[defaults]` — 软件包默认策略
 
@@ -116,6 +118,7 @@ services:
 | `nvfeed serve -c nvfeed.toml [--host ...] [--port ...]` | 启动只读 Web/API 与后台调度器 |
 | `nvfeed check -c nvfeed.toml [pkg_ids...] [--all]` | 执行单轮检查（默认仅检查到期包，可指定 ID 或 `--all`） |
 | `nvfeed validate -c nvfeed.toml` | 校验配置文件并提示孤立的 `[packages.<id>]` 覆盖项 |
+| `nvfeed prune -c nvfeed.toml [--retention ...] [--vacuum]` | 手动清理过期历史记录（可覆盖保留时长或执行完整 `VACUUM` 回收空间） |
 
 ## HTTP API 与订阅
 

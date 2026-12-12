@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Literal
@@ -156,6 +157,16 @@ def _row_to_notification_log(row: aiosqlite.Row) -> NotificationLog:
     )
 
 
+@dataclass(frozen=True)
+class PruneResult:
+    """Summary of a database history pruning run."""
+
+    release_events_deleted: int
+    notification_logs_deleted: int
+    cutoff: datetime
+    vacuumed: bool
+
+
 class Database:
     """Async SQLite storage backend for packages, release events, and notifications."""
 
@@ -175,8 +186,10 @@ class Database:
             self.path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = await aiosqlite.connect(self.path)
         self._conn.row_factory = aiosqlite.Row
-        await self._conn.execute("PRAGMA journal_mode=WAL;")
         await self._conn.execute("PRAGMA busy_timeout=5000;")
+        await self._conn.execute("PRAGMA auto_vacuum = INCREMENTAL;")
+        await self._conn.execute("PRAGMA journal_mode=WAL;")
+        await self._conn.execute("PRAGMA journal_size_limit=67108864;")
         await self._conn.execute("PRAGMA foreign_keys=ON;")
         await self._conn.executescript(_SCHEMA_SQL)
         await self._migrate_schema()
@@ -680,3 +693,81 @@ class Database:
                     (error, log_id),
                 )
             await conn.commit()
+
+    async def vacuum(self) -> None:
+        """Rebuild the database with incremental auto-vacuum and truncate WAL."""
+        async with self._lock:
+            conn = self._require_conn()
+            await conn.commit()
+            await conn.execute("PRAGMA auto_vacuum = INCREMENTAL;")
+            await conn.execute("VACUUM;")
+            async with conn.execute("PRAGMA wal_checkpoint(TRUNCATE);") as cur:
+                await cur.fetchall()
+
+    async def prune_history(
+        self,
+        *,
+        retention_seconds: int,
+        max_retries: int = 3,
+        now: datetime | None = None,
+        vacuum: bool = False,
+    ) -> PruneResult:
+        """Delete expired release events and terminal notification logs and reclaim space."""
+        if retention_seconds <= 0:
+            raise ValueError(
+                f"retention_seconds must be positive, got {retention_seconds}"
+            )
+        if max_retries < 1:
+            raise ValueError(f"max_retries must be >= 1, got {max_retries}")
+
+        reference = _normalize_dt(now if now is not None else _utcnow())
+        cutoff = reference - timedelta(seconds=retention_seconds)
+        cutoff_str = _dt_to_str(cutoff)
+
+        async with self._lock:
+            conn = self._require_conn()
+            async with conn.execute(
+                """
+                DELETE FROM release_events
+                WHERE detected_at < ?
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM notification_logs nl
+                      WHERE nl.event_id = release_events.id
+                        AND nl.status IN ('pending', 'failed')
+                        AND nl.attempts < ?
+                  )
+                """,
+                (cutoff_str, max_retries),
+            ) as cur_events:
+                release_events_deleted = max(cur_events.rowcount, 0)
+
+            async with conn.execute(
+                """
+                DELETE FROM notification_logs
+                WHERE (status = 'sent' AND COALESCE(sent_at, created_at) < ?)
+                   OR (status = 'failed' AND attempts >= ? AND created_at < ?)
+                """,
+                (cutoff_str, max_retries, cutoff_str),
+            ) as cur_logs:
+                notification_logs_deleted = max(cur_logs.rowcount, 0)
+
+            await conn.commit()
+
+            if vacuum:
+                await conn.execute("PRAGMA auto_vacuum = INCREMENTAL;")
+                await conn.execute("VACUUM;")
+                async with conn.execute("PRAGMA wal_checkpoint(TRUNCATE);") as cur:
+                    await cur.fetchall()
+            elif (release_events_deleted + notification_logs_deleted) > 0:
+                async with conn.execute("PRAGMA incremental_vacuum;") as cur:
+                    await cur.fetchall()
+                async with conn.execute("PRAGMA wal_checkpoint(TRUNCATE);") as cur:
+                    await cur.fetchall()
+
+            return PruneResult(
+                release_events_deleted=release_events_deleted,
+                notification_logs_deleted=notification_logs_deleted,
+                cutoff=cutoff,
+                vacuumed=vacuum,
+            )

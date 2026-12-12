@@ -12,7 +12,7 @@ command = "nvchecker"
 
 [database]
 path = "./data/nvfeed.db"
-
+retention = "30d"
 [defaults]
 interval = "6h"
 notify = ["default"]
